@@ -1,0 +1,91 @@
+# ArgoCD manages itself: one Application `<cluster>-argocd` per cluster secret whose
+# environment enables envs/<env>/addons/argocd/. Same generators and value hierarchy as
+# appset-addons.yaml, but release name, namespace and chart version must match the
+# Terraform helm_release (name argocd, namespace argocd, version from stacks/v1.yaml).
+# No prune and no CreateNamespace: a bad commit must not delete ArgoCD resources.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - matrix:
+        generators:
+          # cluster × its cluster.yaml
+          - matrix:
+              generators:
+                - clusters:
+                    selector:
+                      matchLabels:
+                        argocd.argoproj.io/secret-type: cluster
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    files:
+                      - path: "envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/cluster.yaml"
+                    pathParamPrefix: clusterFile
+          # the cluster's stack × add-ons enabled in the environment
+          - matrix:
+              generators:
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    files:
+                      - path: "stacks/{{ .stack }}.yaml"
+                    pathParamPrefix: stackFile
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    directories:
+                      - path: "envs/{{ .metadata.labels.env }}/addons/argocd"
+                    pathParamPrefix: addon
+  template:
+    metadata:
+      # ArgoCD renders each field separately and metadata.name first, so the guard lives here.
+      name: >-
+            {{- $a := .addon.path.basename -}}
+            {{- if not (hasKey .addons $a) -}}
+            {{- fail (printf "addon %q is enabled in envs/%s/addons but missing from stacks/%s.yaml" $a .metadata.labels.env .stack) -}}
+            {{- end -}}
+            {{- .name }}-{{ $a -}}
+      labels:
+        cluster: "{{ .name }}"
+        addon: "{{ .addon.path.basename }}"
+    spec:
+      project: platform
+      destination:
+        name: "{{ .name }}"
+        namespace: "{{ (index .addons .addon.path.basename).namespace }}"
+      sources:
+        - repoURL: "{{ (index .addons .addon.path.basename).repoURL }}"
+          chart: "{{ (index .addons .addon.path.basename).chart }}"
+          targetRevision: >-
+            {{- $a := .addon.path.basename -}}
+            {{- dig "overrides" $a "version" (index .addons $a).version . -}}
+          helm:
+            releaseName: "{{ .addon.path.basename }}"
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - "$values/addons/{{ .addon.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/addons/{{ .addon.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/addons/{{ .addon.path.basename }}/values.yaml"
+        - repoURL: https://github.com/vikbaranov/demo-gitops.git
+          targetRevision: main
+          ref: values
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff: {duration: 10s, factor: 2, maxDuration: 5m}
+        syncOptions:
+          - ServerSideApply=true
+          - SkipDryRunOnMissingResource=true

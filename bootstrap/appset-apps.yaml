@@ -1,0 +1,67 @@
+# One Application `<cluster>-<app>` per (cluster secret × envs/<env>/apps/<app>/release.yaml).
+#   chart   : `app` from the ECR of the cluster's account/region (cluster secret
+#             annotation aws_account_id and label region, set by Terraform)
+#   release : release.yaml (written by CI): chartVersion + image.digest
+#   values  : apps/<app>/ → envs/<env>/apps/<app>/ → envs/<env>/clusters/<cluster>/apps/<app>/
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  argocd.argoproj.io/secret-type: cluster
+          - git:
+              repoURL: https://github.com/vikbaranov/demo-gitops.git
+              revision: main
+              files:
+                - path: "envs/{{ .metadata.labels.env }}/apps/*/release.yaml"
+              pathParamPrefix: app
+  template:
+    metadata:
+      name: "{{ .name }}-{{ .app.path.basename }}"
+      labels:
+        cluster: "{{ .name }}"
+        app: "{{ .app.path.basename }}"
+    spec:
+      project: apps
+      destination:
+        name: "{{ .name }}"
+        namespace: realworld
+      sources:
+        - repoURL: '{{ index .metadata.annotations "aws_account_id" }}.dkr.ecr.{{ .metadata.labels.region }}.amazonaws.com/charts'
+          chart: app
+          targetRevision: "{{ .chartVersion }}"
+          helm:
+            releaseName: "{{ .app.path.basename }}"
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - "$values/apps/{{ .app.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/apps/{{ .app.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/apps/{{ .app.path.basename }}/values.yaml"
+            parameters:
+              - name: image.digest
+                value: "{{ .image.digest }}"
+        - repoURL: https://github.com/vikbaranov/demo-gitops.git
+          targetRevision: main
+          ref: values
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff: {duration: 10s, factor: 2, maxDuration: 5m}
+        syncOptions:
+          - ServerSideApply=true

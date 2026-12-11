@@ -1,0 +1,2 @@
+# No cluster secret exists for dev-green: the ApplicationSets must generate nothing for it.
+stack: v1

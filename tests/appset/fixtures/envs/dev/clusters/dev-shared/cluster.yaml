@@ -1,0 +1,4 @@
+stack: v1
+overrides:
+  keda:
+    version: "9.9.9-test"

@@ -1,0 +1,38 @@
+# Repository credentials for the ECR OCI chart registry. The token expires after 12h, hence the
+# 6h refresh. The registry URL comes from the generator output, so no account ID is stored in Git.
+# No `auth` block: Pod Identity.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ECRAuthorizationToken
+metadata:
+  name: ecr-token
+  namespace: argocd
+spec:
+  region: us-east-1
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: repo-ecr-charts
+  namespace: argocd
+spec:
+  refreshInterval: 6h
+  target:
+    name: repo-ecr-charts
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      data:
+        type: helm
+        name: ecr-charts
+        enableOCI: "true"
+        url: '{{ .proxy_endpoint | trimPrefix "https://" }}/charts'
+        username: '{{ .username }}'
+        password: '{{ .password }}'
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: ECRAuthorizationToken
+          name: ecr-token

@@ -1,0 +1,14 @@
+# Stack v1: a tested set of add-on chart versions.
+# A cluster selects its stack in envs/<env>/clusters/<cluster>/cluster.yaml (`stack: v1`).
+# An add-on is enabled per environment by the presence of envs/<env>/addons/<addon>/.
+addons:
+  argocd: {chart: argo-cd, repoURL: https://argoproj.github.io/argo-helm, version: "10.20.9", namespace: argocd}
+  external-secrets: {chart: external-secrets, repoURL: https://charts.external-secrets.io, version: "2.15.0", namespace: external-secrets}
+  aws-load-balancer-controller: {chart: aws-load-balancer-controller, repoURL: https://aws.github.io/eks-charts, version: "3.7.1", namespace: kube-system}
+  external-dns: {chart: external-dns, repoURL: https://kubernetes-sigs.github.io/external-dns, version: "1.24.0", namespace: external-dns}
+  karpenter: {chart: karpenter, repoURL: public.ecr.aws/karpenter, version: "1.15.4", namespace: karpenter}
+  keda: {chart: keda, repoURL: https://kedacore.github.io/charts, version: "2.21.1", namespace: keda}
+  kube-prometheus-stack: {chart: kube-prometheus-stack, repoURL: https://prometheus-community.github.io/helm-charts, version: "96.2.1", namespace: monitoring}
+  fluent-bit: {chart: fluent-bit, repoURL: https://fluent.github.io/helm-charts, version: "0.59.0", namespace: logging}
+  reloader: {chart: reloader, repoURL: https://stakater.github.io/stakater-charts, version: "2.2.21", namespace: reloader}
+  kyverno: {chart: kyverno, repoURL: https://kyverno.github.io/kyverno, version: "3.10.0", namespace: kyverno}

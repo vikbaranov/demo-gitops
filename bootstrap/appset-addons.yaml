@@ -1,0 +1,95 @@
+# One Application `<cluster>-<addon>` per (cluster secret × add-on enabled in envs/<env>/addons/).
+#   version : stacks/<cluster.yaml .stack>.yaml, overridden by cluster.yaml `overrides.<addon>.version`
+#   values  : addons/<a>/ → envs/<env>/addons/<a>/ → envs/<env>/clusters/<cluster>/addons/<a>/
+# ArgoCD itself is excluded here and handled by appset-argocd.yaml.
+# An add-on enabled in an environment but missing from the cluster's stack fails the
+# whole ApplicationSet (ErrorOccurred) without touching existing Applications.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: addons
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - matrix:
+        generators:
+          # cluster × its cluster.yaml
+          - matrix:
+              generators:
+                - clusters:
+                    selector:
+                      matchLabels:
+                        argocd.argoproj.io/secret-type: cluster
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    files:
+                      - path: "envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/cluster.yaml"
+                    pathParamPrefix: clusterFile
+          # the cluster's stack × add-ons enabled in the environment
+          - matrix:
+              generators:
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    files:
+                      - path: "stacks/{{ .stack }}.yaml"
+                    pathParamPrefix: stackFile
+                - git:
+                    repoURL: https://github.com/vikbaranov/demo-gitops.git
+                    revision: main
+                    directories:
+                      - path: "envs/{{ .metadata.labels.env }}/addons/*"
+                      - path: "envs/{{ .metadata.labels.env }}/addons/argocd"
+                        exclude: true
+                    pathParamPrefix: addon
+  template:
+    metadata:
+      # ArgoCD renders each field separately and metadata.name first, so the guard lives here.
+      name: >-
+            {{- $a := .addon.path.basename -}}
+            {{- if not (hasKey .addons $a) -}}
+            {{- fail (printf "addon %q is enabled in envs/%s/addons but missing from stacks/%s.yaml" $a .metadata.labels.env .stack) -}}
+            {{- end -}}
+            {{- .name }}-{{ $a -}}
+      labels:
+        cluster: "{{ .name }}"
+        addon: "{{ .addon.path.basename }}"
+    spec:
+      project: platform
+      destination:
+        name: "{{ .name }}"
+        namespace: "{{ (index .addons .addon.path.basename).namespace }}"
+      sources:
+        - repoURL: "{{ (index .addons .addon.path.basename).repoURL }}"
+          chart: "{{ (index .addons .addon.path.basename).chart }}"
+          targetRevision: >-
+            {{- $a := .addon.path.basename -}}
+            {{- dig "overrides" $a "version" (index .addons $a).version . -}}
+          helm:
+            releaseName: "{{ .addon.path.basename }}"
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - "$values/addons/{{ .addon.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/addons/{{ .addon.path.basename }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/addons/{{ .addon.path.basename }}/values.yaml"
+        - repoURL: https://github.com/vikbaranov/demo-gitops.git
+          targetRevision: main
+          ref: values
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff: {duration: 10s, factor: 2, maxDuration: 5m}
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - SkipDryRunOnMissingResource=true

@@ -1,0 +1,42 @@
+image:
+  name: backend
+
+migrations:
+  enabled: true
+  image:
+    name: migrations
+
+env:
+  PORT: "8080"
+  POSTGRES_SSLMODE: verify-full
+  POSTGRES_DB: realworld
+  JWT_ISS: https://dev.aws.sleepfox.ru
+  JWT_VALID_FOR_SECONDS: "3600"
+  DB_MAX_OPEN_CONNS: "10"
+
+externalSecret:
+  enabled: true
+  data:
+    - secretKey: POSTGRES_HOST
+      store: parameter-store
+      key: /infra/dev/us-east-1/data/db_address
+    - secretKey: POSTGRES_PORT
+      store: parameter-store
+      key: /infra/dev/us-east-1/data/db_port
+    - secretKey: JWT_KEY
+      store: secrets-manager
+      key: apps/backend
+      property: jwt_key
+  # POSTGRES_USER and POSTGRES_PASSWORD: TODO_RDS_SECRET (the data layer exports db_master_secret_arn)
+  dataFrom: []
+
+ingress:
+  enabled: true
+  host: api-origin.dev.aws.sleepfox.ru
+
+networkPolicy:
+  dbCidrs:
+    - 10.10.10.0/24
+    - 10.10.11.0/24
+  albSourceCidrs:
+    - 10.10.0.0/16

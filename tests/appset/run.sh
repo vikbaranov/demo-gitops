@@ -21,7 +21,7 @@ TEST_REPO_URL="git://git-server.argocd.svc.cluster.local/demo-gitops.git"
 PHASE1_TIMEOUT=180
 PHASE2_TIMEOUT=60
 
-for tool in kind helm kubectl yq jq rsync git; do
+for tool in kind helm kubectl yq jq rsync git kubeconform; do
   command -v "$tool" >/dev/null || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 
@@ -181,6 +181,7 @@ EXPECTED_APPS="$(printf '%s\n' \
   dev-shared-kyverno-policies \
   dev-shared-kube-prometheus-stack \
   dev-shared-reloader \
+  dev-shared-web \
   root | sort)"
 EXPECTED_APPS="$(printf '%s\n%s\n' "$EXPECTED_APPS" argocd-config | sort)"
 
@@ -273,6 +274,25 @@ expect "dev-shared-backend repoURL" "000000000000.dkr.ecr.us-east-1.amazonaws.co
 expect "dev-shared-backend targetRevision" "0.1.0" "$(jq -r '.spec.sources[0].targetRevision' <<<"$BACKEND")"
 expect "dev-shared-backend image.digest parameter" "sha256:$(printf 'a%.0s' {1..64})" \
   "$(jq -r '.spec.sources[0].helm.parameters[]? | select(.name == "image.digest") | .value' <<<"$BACKEND")"
+param() { jq -r --arg n "$1" '.spec.sources[0].helm.parameters[]? | select(.name == $n) | .value' <<<"$BACKEND"; }
+expect "dev-shared-backend valueFiles" \
+  '["$values/envs/dev/apps/backend/values.yaml","$values/envs/dev/clusters/dev-shared/apps/backend/values.yaml"]' \
+  "$(jq -c '.spec.sources[0].helm.valueFiles' <<<"$BACKEND")"
+expect "dev-shared-backend migrations.image.digest parameter" "sha256:$(printf 'b%.0s' {1..64})" "$(param migrations.image.digest)"
+expect "dev-shared-backend global.ecrRegistry parameter" "000000000000.dkr.ecr.us-east-1.amazonaws.com" "$(param global.ecrRegistry)"
+expect "dev-shared-backend global.clusterName parameter" "dev-shared" "$(param global.clusterName)"
+
+WEB="$(app_json dev-shared-web)"
+expect "dev-shared-web (release without migrations) migrations.image.digest parameter has no value" "unset" \
+  "$(jq -r '.spec.sources[0].helm.parameters[]? | select(.name == "migrations.image.digest") | .value // "unset"' <<<"$WEB")"
+
+if "$ROOT/scripts/render-app.sh" dev dev-shared backend |
+  kubeconform -strict -summary -skip CustomResourceDefinition -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/d2e317b7e8745be8edec578f8fab731be1a4a345/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'; then
+  pass "dev-shared backend renders and passes kubeconform"
+else
+  fail "dev-shared backend renders and passes kubeconform"
+fi
 
 # ---------------------------------------------------------------- phase 2
 log "phase 2: enable add-on 'bogus' that is not in the stack"

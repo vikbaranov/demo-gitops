@@ -1,8 +1,8 @@
 # One Application `<cluster>-<app>` per (cluster secret × envs/<env>/apps/<app>/release.yaml).
 #   chart   : `app` from the ECR of the cluster's account/region (cluster secret
 #             annotation aws_account_id and label region, set by Terraform)
-#   release : release.yaml (written by CI): chartVersion + image.digest
-#   values  : apps/<app>/ → envs/<env>/apps/<app>/ → envs/<env>/clusters/<cluster>/apps/<app>/
+#   release : release.yaml (written by CI): chartVersion + image.digest + migrations.digest
+#   values  : envs/<env>/apps/<app>/ → envs/<env>/clusters/<cluster>/apps/<app>/
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -47,12 +47,17 @@ spec:
             releaseName: "{{ .app.path.basename }}"
             ignoreMissingValueFiles: true
             valueFiles:
-              - "$values/apps/{{ .app.path.basename }}/values.yaml"
               - "$values/envs/{{ .metadata.labels.env }}/apps/{{ .app.path.basename }}/values.yaml"
               - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/apps/{{ .app.path.basename }}/values.yaml"
             parameters:
+              - name: global.ecrRegistry
+                value: '{{ index .metadata.annotations "aws_account_id" }}.dkr.ecr.{{ .metadata.labels.region }}.amazonaws.com'
+              - name: global.clusterName
+                value: "{{ .name }}"
               - name: image.digest
                 value: "{{ .image.digest }}"
+              - name: migrations.image.digest
+                value: '{{ dig "migrations" "digest" "" . }}'
         - repoURL: https://github.com/vikbaranov/demo-gitops.git
           targetRevision: main
           ref: values

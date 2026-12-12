@@ -4,7 +4,7 @@ CRDS_CATALOG     := https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CR
 
 SHELL := bash
 
-.PHONY: validate validate-addons test-appsets
+.PHONY: validate validate-addons validate-apps test-appsets
 
 ENV     ?= dev
 CLUSTER ?= dev-shared
@@ -22,6 +22,16 @@ validate-addons:
 	  addon=$$(basename "$$dir"); \
 	  echo "==> $$addon"; \
 	  scripts/render-addon.sh $(ENV) $(CLUSTER) "$$addon" | \
+	    kubeconform -strict -summary -skip CustomResourceDefinition -schema-location default -schema-location '$(CRDS_CATALOG)'; \
+	done
+
+## validate-apps: render every application released in envs/$(ENV) for $(CLUSTER) and schema-check the manifests
+validate-apps:
+	@set -euo pipefail; \
+	for dir in envs/$(ENV)/apps/*/; do \
+	  app=$$(basename "$$dir"); \
+	  echo "==> $$app"; \
+	  scripts/render-app.sh $(ENV) $(CLUSTER) "$$app" | \
 	    kubeconform -strict -summary -skip CustomResourceDefinition -schema-location default -schema-location '$(CRDS_CATALOG)'; \
 	done
 

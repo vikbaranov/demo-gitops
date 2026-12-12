@@ -70,6 +70,8 @@ rsync -a "$ROOT/tests/appset/fixtures/" "$WORK/repo/"
 { grep -rlF "$REPO_URL" "$WORK/repo" || true; } | while read -r f; do
   sed -i.bak "s#${REPO_URL}#${TEST_REPO_URL}#g" "$f" && rm -f "$f.bak"
 done
+# stack-only add-on: listed in the stack, no envs/dev/addons/ directory
+yq -i '.addons.not-enabled = .addons.keda' "$WORK/repo/stacks/v1.yaml"
 git -C "$WORK/repo" init -q -b main
 git -C "$WORK/repo" add -A
 git -C "$WORK/repo" -c user.name=test -c user.email=test@example.invalid commit -q -m "test fixture"
@@ -131,6 +133,9 @@ metadata:
     region: us-east-1
   annotations:
     aws_account_id: "000000000000"
+    vpc_id: vpc-0123456789abcdef0
+    karpenter_node_role: dev-shared-karpenter-node
+    karpenter_interruption_queue: dev-shared-karpenter
 type: Opaque
 stringData:
   name: dev-shared
@@ -164,9 +169,18 @@ EOF
 # ---------------------------------------------------------------- phase 1
 EXPECTED_APPS="$(printf '%s\n' \
   dev-shared-argocd \
+  dev-shared-aws-load-balancer-controller \
   dev-shared-backend \
+  dev-shared-external-dns \
   dev-shared-external-secrets \
+  dev-shared-fluent-bit \
+  dev-shared-karpenter \
+  dev-shared-karpenter-config \
   dev-shared-keda \
+  dev-shared-kyverno \
+  dev-shared-kyverno-policies \
+  dev-shared-kube-prometheus-stack \
+  dev-shared-reloader \
   root | sort)"
 EXPECTED_APPS="$(printf '%s\n%s\n' "$EXPECTED_APPS" argocd-config | sort)"
 
@@ -183,7 +197,8 @@ log "phase 1 assertions"
 ACTUAL_APPS="$(apps)"
 expect "Applications are exactly: $(echo $EXPECTED_APPS)" "$EXPECTED_APPS" "$ACTUAL_APPS"
 if grep -q 'dev-green' <<<"$ACTUAL_APPS"; then fail "no Applications for dev-green (no cluster secret)"; else pass "no Applications for dev-green (no cluster secret)"; fi
-if grep -qE 'dev-shared-(aws-load-balancer-controller|external-dns|karpenter|kube-prometheus-stack|fluent-bit|reloader|kyverno)$' <<<"$ACTUAL_APPS"; then
+
+if grep -qx 'dev-shared-not-enabled' <<<"$ACTUAL_APPS"; then
   fail "no Applications for stack add-ons without envs/dev/addons/<addon>/"
 else
   pass "no Applications for stack add-ons without envs/dev/addons/<addon>/"
@@ -207,6 +222,36 @@ expect "dev-shared-keda valueFiles" \
   '["$values/addons/keda/values.yaml","$values/envs/dev/addons/keda/values.yaml","$values/envs/dev/clusters/dev-shared/addons/keda/values.yaml"]' \
   "$(jq -c '.spec.sources[0].helm.valueFiles' <<<"$KEDA")"
 
+BACKEND="$(app_json dev-shared-backend)"
+expect "apps project permits only Namespace as cluster resource" '[{"group":"","kind":"Namespace"}]' \
+  "$(kubectl -n argocd get appproject apps -o json | jq -c '.spec.clusterResourceWhitelist')"
+PSS='.spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
+expect "dev-shared-external-secrets Pod Security enforce" "baseline" "$(jq -r "$PSS" <<<"$ESO")"
+expect "dev-shared-backend Pod Security enforce" "restricted" "$(jq -r "$PSS" <<<"$BACKEND")"
+LBC="$(app_json dev-shared-aws-load-balancer-controller)"
+expect "dev-shared-aws-load-balancer-controller valuesObject.vpcId = cluster secret vpc_id" "vpc-0123456789abcdef0" \
+  "$(jq -r '.spec.sources[0].helm.valuesObject.vpcId' <<<"$LBC")"
+expect "dev-shared-aws-load-balancer-controller valuesObject" \
+  '{"clusterName":"dev-shared","region":"us-east-1","vpcId":"vpc-0123456789abcdef0"}' \
+  "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$LBC")"
+KARPENTER="$(app_json dev-shared-karpenter)"
+expect "dev-shared-karpenter valuesObject" \
+  '{"controller":{"env":[{"name":"AWS_REGION","value":"us-east-1"}]},"settings":{"clusterName":"dev-shared","interruptionQueue":"dev-shared-karpenter"}}' \
+  "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$KARPENTER")"
+FLUENT_BIT="$(app_json dev-shared-fluent-bit)"
+expect "dev-shared-fluent-bit valuesObject" '{"clusterName":"dev-shared","region":"us-east-1"}' \
+  "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$FLUENT_BIT")"
+expect "dev-shared-fluent-bit Pod Security enforce" "privileged" "$(jq -r "$PSS" <<<"$FLUENT_BIT")"
+KPS="$(app_json dev-shared-kube-prometheus-stack)"
+expect "dev-shared-kube-prometheus-stack valuesObject" \
+  '{"prometheus":{"prometheusSpec":{"externalLabels":{"cluster":"dev-shared"}}}}' \
+  "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$KPS")"
+expect "dev-shared-kube-prometheus-stack Pod Security enforce" "privileged" "$(jq -r "$PSS" <<<"$KPS")"
+KARPENTER_CONFIG="$(app_json dev-shared-karpenter-config)"
+expect "dev-shared-karpenter-config valuesObject" \
+  '{"clusterName":"dev-shared","nodeRole":"dev-shared-karpenter-node"}' \
+  "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$KARPENTER_CONFIG")"
+
 CONFIG="$(app_json argocd-config)"
 expect "argocd-config sync wave" "-2" "$(jq -r '.metadata.annotations["argocd.argoproj.io/sync-wave"]' <<<"$CONFIG")"
 expect "argocd-config source" "bootstrap/argocd-config" "$(jq -r '.spec.source.path' <<<"$CONFIG")"
@@ -218,10 +263,9 @@ expect "argocd-config destination" "https://kubernetes.default.svc argocd" \
 # (repo, destination or resource not allowed). The `bogus` Application is never generated, so no exceptions.
 expect "no Application has InvalidSpecError" "" "$(kubectl -n argocd get applications -o json |
   jq -r '.items[] | select(any(.status.conditions[]?; .type == "InvalidSpecError")) | .metadata.name' | sort | tr '\n' ' ')"
-for a in dev-shared-argocd dev-shared-external-secrets dev-shared-keda argocd-config; do
+for a in dev-shared-argocd dev-shared-aws-load-balancer-controller dev-shared-external-dns dev-shared-external-secrets dev-shared-fluent-bit dev-shared-karpenter dev-shared-karpenter-config dev-shared-keda dev-shared-kube-prometheus-stack dev-shared-kyverno dev-shared-kyverno-policies dev-shared-reloader argocd-config; do
   expect "$a project" "platform" "$(app_json "$a" | jq -r '.spec.project')"
 done
-BACKEND="$(app_json dev-shared-backend)"
 expect "dev-shared-backend project" "apps" "$(jq -r '.spec.project' <<<"$BACKEND")"
 
 expect "dev-shared-backend repoURL" "000000000000.dkr.ecr.us-east-1.amazonaws.com/charts" \

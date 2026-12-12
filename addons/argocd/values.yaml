@@ -1,0 +1,32 @@
+crds:
+  keep: true
+configs:
+  secret:
+    createSecret: false
+  rbac:
+    policy.default: role:readonly
+dex:
+  enabled: false
+server:
+  ingress:
+    enabled: false
+notifications:
+  secret:
+    create: false
+  notifiers:
+    service.telegram: |
+      token: $telegram-token
+  templates:
+    template.app-sync-failed: |
+      message: Application {{.app.metadata.name}} sync failed. {{.app.status.operationState.message}}
+    template.app-health-degraded: |
+      message: Application {{.app.metadata.name}} health is {{.app.status.health.status}}.
+  triggers:
+    trigger.on-sync-failed: |
+      - description: Application syncing has failed
+        send: [app-sync-failed]
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+    trigger.on-health-degraded: |
+      - description: Application has degraded
+        send: [app-health-degraded]
+        when: app.status.health.status == 'Degraded'

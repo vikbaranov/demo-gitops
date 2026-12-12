@@ -17,6 +17,7 @@ spec:
     - https://aws.github.io/eks-charts
     - https://kubernetes-sigs.github.io/external-dns
     - public.ecr.aws/karpenter
+    - https://bedag.github.io/helm-charts
     - https://kedacore.github.io/charts
     - https://prometheus-community.github.io/helm-charts
     - https://fluent.github.io/helm-charts
@@ -53,4 +54,5 @@ spec:
     - "*.dkr.ecr.us-east-1.amazonaws.com/charts"
   destinations:
     - {name: "*", namespace: realworld}
-  clusterResourceWhitelist: []
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}

@@ -1,0 +1,99 @@
+resources:
+  - apiVersion: kyverno.io/v1
+    kind: ClusterPolicy
+    metadata:
+      name: restrict-image-registries
+    spec:
+      validationFailureAction: Audit
+      webhookConfiguration: {failurePolicy: Ignore}
+      background: true
+      rules:
+        - name: ecr-only
+          match:
+            any:
+              - resources: {kinds: [Pod], namespaces: [realworld]}
+          validate:
+            message: Images must come from *.dkr.ecr.us-east-1.amazonaws.com.
+            pattern:
+              spec:
+                =(initContainers):
+                  - image: "*.dkr.ecr.us-east-1.amazonaws.com/*"
+                containers:
+                  - image: "*.dkr.ecr.us-east-1.amazonaws.com/*"
+  - apiVersion: kyverno.io/v1
+    kind: ClusterPolicy
+    metadata:
+      name: require-image-digest
+    spec:
+      validationFailureAction: Audit
+      webhookConfiguration: {failurePolicy: Ignore}
+      background: true
+      rules:
+        - name: disallow-latest-tag
+          match:
+            any:
+              - resources: {kinds: [Pod], namespaces: [realworld]}
+          validate:
+            message: The latest tag is not allowed.
+            pattern:
+              spec:
+                =(initContainers):
+                  - image: "!*:latest"
+                containers:
+                  - image: "!*:latest"
+        - name: require-digest
+          match:
+            any:
+              - resources: {kinds: [Pod], namespaces: [realworld]}
+          validate:
+            message: Images must be referenced by digest (@sha256:...).
+            pattern:
+              spec:
+                =(initContainers):
+                  - image: "*@sha256:*"
+                containers:
+                  - image: "*@sha256:*"
+  - apiVersion: kyverno.io/v1
+    kind: ClusterPolicy
+    metadata:
+      name: require-requests-limits
+    spec:
+      validationFailureAction: Audit
+      webhookConfiguration: {failurePolicy: Ignore}
+      background: true
+      rules:
+        - name: requests-and-limits
+          match:
+            any:
+              - resources: {kinds: [Pod], namespaces: [realworld]}
+          validate:
+            message: CPU and memory requests and a memory limit are required.
+            pattern:
+              spec:
+                containers:
+                  - resources:
+                      requests: {cpu: "?*", memory: "?*"}
+                      limits: {memory: "?*"}
+  - apiVersion: kyverno.io/v1
+    kind: ClusterPolicy
+    metadata:
+      name: verify-image-signatures
+    spec:
+      validationFailureAction: Audit
+      webhookConfiguration: {failurePolicy: Ignore}
+      background: true
+      rules:
+        - name: cosign-kms
+          match:
+            any:
+              - resources: {kinds: [Pod], namespaces: [realworld]}
+          verifyImages:
+            - imageReferences: ["*.dkr.ecr.us-east-1.amazonaws.com/*"]
+              mutateDigest: false
+              required: true
+              attestors:
+                - entries:
+                    - keys:
+                        publicKeys: TODO_COSIGN_PUBLIC_KEY
+                        rekor: {ignoreTlog: true}
+                        ctlog: {ignoreSCT: true}

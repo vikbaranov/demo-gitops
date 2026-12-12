@@ -1,0 +1,9 @@
+provider:
+  name: aws
+serviceAccount:
+  name: external-dns
+sources: [ingress]
+policy: sync
+registry: txt
+extraArgs:
+  - --aws-zone-type=public

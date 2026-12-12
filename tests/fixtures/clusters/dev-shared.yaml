@@ -1,0 +1,11 @@
+stack: v1
+name: dev-shared
+labels:
+  env: dev
+  cluster: dev-shared
+  region: us-east-1
+annotations:
+  aws_account_id: "000000000000"
+  vpc_id: vpc-0123456789abcdef0
+  karpenter_node_role: dev-shared-karpenter-node
+  karpenter_interruption_queue: dev-shared-karpenter

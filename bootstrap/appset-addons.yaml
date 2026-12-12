@@ -1,6 +1,7 @@
 # One Application `<cluster>-<addon>` per (cluster secret × add-on enabled in envs/<env>/addons/).
 #   version : stacks/<cluster.yaml .stack>.yaml, overridden by cluster.yaml `overrides.<addon>.version`
 #   values  : addons/<a>/ → envs/<env>/addons/<a>/ → envs/<env>/clusters/<cluster>/addons/<a>/
+#             → valuesObject from the cluster secret (templatePatch)
 # ArgoCD itself is excluded here and handled by appset-argocd.yaml.
 # An add-on enabled in an environment but missing from the cluster's stack fails the
 # whole ApplicationSet (ErrorOccurred) without touching existing Applications.
@@ -66,22 +67,6 @@ spec:
       destination:
         name: "{{ .name }}"
         namespace: "{{ (index .addons .addon.path.basename).namespace }}"
-      sources:
-        - repoURL: "{{ (index .addons .addon.path.basename).repoURL }}"
-          chart: "{{ (index .addons .addon.path.basename).chart }}"
-          targetRevision: >-
-            {{- $a := .addon.path.basename -}}
-            {{- dig "overrides" $a "version" (index .addons $a).version . -}}
-          helm:
-            releaseName: "{{ .addon.path.basename }}"
-            ignoreMissingValueFiles: true
-            valueFiles:
-              - "$values/addons/{{ .addon.path.basename }}/values.yaml"
-              - "$values/envs/{{ .metadata.labels.env }}/addons/{{ .addon.path.basename }}/values.yaml"
-              - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/addons/{{ .addon.path.basename }}/values.yaml"
-        - repoURL: https://github.com/vikbaranov/demo-gitops.git
-          targetRevision: main
-          ref: values
       syncPolicy:
         automated:
           prune: true
@@ -93,3 +78,46 @@ spec:
           - CreateNamespace=true
           - ServerSideApply=true
           - SkipDryRunOnMissingResource=true
+  # A merge patch replaces `sources` as a whole, so it is defined here and not in the template.
+  # Pod Security labels are not set on kube-system (the namespace is not created by this add-on).
+  templatePatch: |
+    {{- $a := .addon.path.basename }}
+    {{- $ns := (index .addons $a).namespace }}
+    {{- $vals := dict }}
+    {{- if eq $a "aws-load-balancer-controller" }}
+    {{- $vals = dict "clusterName" .name "region" .metadata.labels.region "vpcId" .metadata.annotations.vpc_id }}
+    {{- else if eq $a "external-dns" }}
+    {{- $vals = dict "txtOwnerId" .name }}
+    {{- else if eq $a "karpenter" }}
+    {{- $vals = dict "settings" (dict "clusterName" .name "interruptionQueue" .metadata.annotations.karpenter_interruption_queue) "controller" (dict "env" (list (dict "name" "AWS_REGION" "value" .metadata.labels.region))) }}
+    {{- else if eq $a "karpenter-config" }}
+    {{- $vals = dict "clusterName" .name "nodeRole" .metadata.annotations.karpenter_node_role }}
+    {{- else if eq $a "fluent-bit" }}
+    {{- $vals = dict "clusterName" .name "region" .metadata.labels.region }}
+    {{- else if eq $a "kube-prometheus-stack" }}
+    {{- $vals = dict "prometheus" (dict "prometheusSpec" (dict "externalLabels" (dict "cluster" .name))) }}
+    {{- end }}
+    spec:
+      sources:
+        - repoURL: {{ (index .addons $a).repoURL | quote }}
+          chart: {{ (index .addons $a).chart | quote }}
+          targetRevision: {{ dig "overrides" $a "version" (index .addons $a).version . | quote }}
+          helm:
+            releaseName: {{ $a | quote }}
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - "$values/addons/{{ $a }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/addons/{{ $a }}/values.yaml"
+              - "$values/envs/{{ .metadata.labels.env }}/clusters/{{ .name }}/addons/{{ $a }}/values.yaml"
+            {{- if $vals }}
+            valuesObject: {{ toJson $vals }}
+            {{- end }}
+        - repoURL: https://github.com/vikbaranov/demo-gitops.git
+          targetRevision: main
+          ref: values
+    {{- if ne $ns "kube-system" }}
+      syncPolicy:
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: {{ if or (eq $ns "monitoring") (eq $ns "logging") }}privileged{{ else }}baseline{{ end }}
+    {{- end }}

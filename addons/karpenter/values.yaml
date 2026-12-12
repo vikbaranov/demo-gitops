@@ -1,0 +1,16 @@
+replicas: 2
+serviceAccount:
+  name: karpenter
+nodeSelector:
+  kubernetes.io/os: linux
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: eks.amazonaws.com/nodegroup
+              operator: Exists
+controller:
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: 250m, memory: 512Mi}

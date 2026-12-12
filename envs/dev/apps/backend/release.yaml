@@ -1,0 +1,5 @@
+chartVersion: "0.1.0"
+image:
+  digest: "TODO_IMAGE_DIGEST"
+migrations:
+  digest: "TODO_MIGRATIONS_DIGEST"

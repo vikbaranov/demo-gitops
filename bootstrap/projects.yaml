@@ -39,7 +39,7 @@ spec:
 ---
 # apps: application releases (chart `app` from the ECR of the cluster's account).
 # The account ID is not stored in Git, hence the wildcard. Namespace `realworld`
-# (with PSS labels) is created by the platform Terraform layer, not by this project.
+# is created by appset-apps (CreateNamespace with managedNamespaceMetadata).
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

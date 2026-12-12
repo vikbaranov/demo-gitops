@@ -1,0 +1,64 @@
+name: pr
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.3
+  YQ_VERSION: v4.54.3
+  YQ_SHA256: 129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973
+  KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Install yq and kubeconform
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          curl -fsSL -o yq "https://github.com/mikefarah/yq/releases/download/$YQ_VERSION/yq_linux_amd64"
+          echo "$YQ_SHA256  yq" | sha256sum -c -
+          chmod +x yq
+          curl -fsSL -o kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          echo "$KUBECONFORM_SHA256  kubeconform.tgz" | sha256sum -c -
+          tar -xzf kubeconform.tgz kubeconform
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+
+      - name: Validate
+        run: make validate
+
+      # Informational: what this PR changes in the rendered manifests.
+      # HEAD is the PR merge commit, its first parent is the target branch.
+      - name: Diff rendered manifests
+        continue-on-error: true
+        run: |
+          git worktree add --detach .tmp/base HEAD^1
+          cp scripts/render-*.sh .tmp/base/scripts/
+          .tmp/base/scripts/render-all.sh "$PWD/.tmp/base-rendered"
+          # Charts generate webhook certificates on every render.
+          find .tmp/base-rendered .tmp/rendered -name '*.yaml' -exec \
+            sed -i -E 's/^( *(caBundle|ca\.crt|tls\.crt|tls\.key):).*/\1 GENERATED/' {} +
+          {
+            echo '## Rendered manifests diff'
+            echo '````diff'
+            diff -ruN .tmp/base-rendered .tmp/rendered | head -c 900000 || true
+            echo '````'
+          } >>"$GITHUB_STEP_SUMMARY"

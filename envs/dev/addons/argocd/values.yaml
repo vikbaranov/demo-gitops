@@ -1,4 +1,4 @@
 notifications:
   subscriptions:
-    - recipients: [telegram:TODO_TELEGRAM_CHAT_ID]
+    - recipients: [telegram:-1005729959470]
       triggers: [on-sync-failed, on-health-degraded]

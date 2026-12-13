@@ -1,6 +1,7 @@
 prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
     retention: 10d
     resources:
       requests:
@@ -48,6 +49,46 @@ prometheusOperator:
     limits:
       memory: 128Mi
 kube-state-metrics:
+  rbac:
+    extraRules:
+      - apiGroups:
+          - keda.sh
+        resources:
+          - scaledobjects
+        verbs:
+          - list
+          - watch
+  customResourceState:
+    enabled: true
+    config:
+      spec:
+        resources:
+          - groupVersionKind:
+              group: keda.sh
+              version: v1alpha1
+              kind: ScaledObject
+            metricNamePrefix: kube_keda_scaledobject
+            labelsFromPath:
+              name:
+                - metadata
+                - name
+              namespace:
+                - metadata
+                - namespace
+            metrics:
+              - name: status_condition
+                help: ScaledObject conditions, 1 when the condition is True.
+                each:
+                  type: Gauge
+                  gauge:
+                    path:
+                      - status
+                      - conditions
+                    labelsFromPath:
+                      type:
+                        - type
+                    valueFrom:
+                      - status
   resources:
     requests:
       cpu: 10m

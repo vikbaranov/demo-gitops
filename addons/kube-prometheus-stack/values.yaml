@@ -3,8 +3,11 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     retention: 10d
     resources:
-      requests: {cpu: 200m, memory: 1Gi}
-      limits: {memory: 1536Mi}
+      requests:
+        cpu: 200m
+        memory: 1Gi
+      limits:
+        memory: 1536Mi
     storageSpec:
       volumeClaimTemplate:
         spec:
@@ -17,33 +20,52 @@ alertmanager:
   alertmanagerSpec:
     secrets: [alertmanager-telegram]
     resources:
-      requests: {cpu: 10m, memory: 64Mi}
-      limits: {memory: 128Mi}
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
 grafana:
   admin:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
   resources:
-    requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 256Mi}
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
 prometheusOperator:
   resources:
-    requests: {cpu: 50m, memory: 64Mi}
-    limits: {memory: 128Mi}
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
 kube-state-metrics:
   resources:
-    requests: {cpu: 10m, memory: 32Mi}
-    limits: {memory: 128Mi}
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 prometheus-node-exporter:
   resources:
-    requests: {cpu: 10m, memory: 32Mi}
-    limits: {memory: 64Mi}
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
 # EKS does not expose these control plane components for scraping
-kubeEtcd: {enabled: false}
-kubeControllerManager: {enabled: false}
-kubeScheduler: {enabled: false}
-kubeProxy: {enabled: false}
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
 extraManifests:
   - apiVersion: storage.k8s.io/v1
     kind: StorageClass

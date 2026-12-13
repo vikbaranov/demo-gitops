@@ -32,9 +32,15 @@ templates:
             name: default
           expireAfter: 720h
           requirements:
-            - {key: karpenter.sh/capacity-type, operator: In, values: [spot]}
-            - {key: kubernetes.io/arch, operator: In, values: [amd64]}
-            - {key: node.kubernetes.io/instance-type, operator: In, values: [t3.medium, t3a.medium]}
+            - key: karpenter.sh/capacity-type
+              operator: In
+              values: [spot]
+            - key: kubernetes.io/arch
+              operator: In
+              values: [amd64]
+            - key: node.kubernetes.io/instance-type
+              operator: In
+              values: [t3.medium, t3a.medium]
       limits:
         cpu: "32"
       disruption:

@@ -1,8 +1,11 @@
 serviceAccount:
   name: fluent-bit
 resources:
-  requests: {cpu: 50m, memory: 64Mi}
-  limits: {memory: 128Mi}
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
 config:
   inputs: |
     [INPUT]

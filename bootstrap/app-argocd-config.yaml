@@ -24,6 +24,8 @@ spec:
       selfHeal: true
     retry:
       limit: -1
-      backoff: {duration: 30s, maxDuration: 5m}
+      backoff:
+        duration: 30s
+        maxDuration: 5m
     syncOptions:
       - SkipDryRunOnMissingResource=true

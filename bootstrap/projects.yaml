@@ -24,18 +24,29 @@ spec:
     - https://stakater.github.io/stakater-charts
     - https://kyverno.github.io/kyverno
   destinations:
-    - {name: "*", namespace: argocd}
-    - {name: "*", namespace: external-secrets}
-    - {name: "*", namespace: kube-system}
-    - {name: "*", namespace: external-dns}
-    - {name: "*", namespace: karpenter}
-    - {name: "*", namespace: keda}
-    - {name: "*", namespace: monitoring}
-    - {name: "*", namespace: logging}
-    - {name: "*", namespace: reloader}
-    - {name: "*", namespace: kyverno}
+    - name: "*"
+      namespace: argocd
+    - name: "*"
+      namespace: external-secrets
+    - name: "*"
+      namespace: kube-system
+    - name: "*"
+      namespace: external-dns
+    - name: "*"
+      namespace: karpenter
+    - name: "*"
+      namespace: keda
+    - name: "*"
+      namespace: monitoring
+    - name: "*"
+      namespace: logging
+    - name: "*"
+      namespace: reloader
+    - name: "*"
+      namespace: kyverno
   clusterResourceWhitelist:
-    - {group: "*", kind: "*"}
+    - group: "*"
+      kind: "*"
 ---
 # apps: application releases (chart `app` from the ECR of the cluster's account).
 # The account ID is not stored in Git, hence the wildcard. Namespace `realworld`
@@ -53,6 +64,8 @@ spec:
     - https://github.com/vikbaranov/demo-gitops.git
     - "*.dkr.ecr.us-east-1.amazonaws.com/charts"
   destinations:
-    - {name: "*", namespace: realworld}
+    - name: "*"
+      namespace: realworld
   clusterResourceWhitelist:
-    - {group: "", kind: Namespace}
+    - group: ""
+      kind: Namespace

@@ -78,6 +78,19 @@ spec:
           - CreateNamespace=true
           - ServerSideApply=true
           - SkipDryRunOnMissingResource=true
+          - RespectIgnoreDifferences=true
+      # Charts that generate webhook certificates at render time produce new ones on every
+      # render; without this every refresh is a diff and a certificate rotation.
+      ignoreDifferences:
+        - group: admissionregistration.k8s.io
+          kind: MutatingWebhookConfiguration
+          jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+        - kind: Secret
+          name: aws-load-balancer-tls
+          jsonPointers: [/data]
   # A merge patch replaces `sources` as a whole, so it is defined here and not in the template.
   # Pod Security labels are not set on kube-system (the namespace is not created by this add-on).
   templatePatch: |

@@ -248,6 +248,9 @@ expect "dev-shared-kube-prometheus-stack valuesObject" \
   '{"prometheus":{"prometheusSpec":{"externalLabels":{"cluster":"dev-shared"}}}}' \
   "$(jq -c '.spec.sources[0].helm.valuesObject' <<<"$KPS")"
 expect "dev-shared-kube-prometheus-stack Pod Security enforce" "privileged" "$(jq -r "$PSS" <<<"$KPS")"
+expect "dev-shared-kube-prometheus-stack additionalResources source" "addons/kube-prometheus-stack/manifests" \
+  "$(jq -r '.spec.sources[2].path' <<<"$KPS")"
+expect "dev-shared-fluent-bit has no additionalResources source" "2" "$(jq '.spec.sources | length' <<<"$FLUENT_BIT")"
 KARPENTER_CONFIG="$(app_json dev-shared-karpenter-config)"
 expect "dev-shared-karpenter-config valuesObject" \
   '{"clusterName":"dev-shared","nodeRole":"dev-shared-karpenter-node"}' \

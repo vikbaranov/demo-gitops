@@ -1,99 +1,98 @@
+x-match-realworld-pods: &match-realworld-pods
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: realworld
+  resourceRules:
+    - apiGroups: [""]
+      apiVersions: [v1]
+      operations: [CREATE, UPDATE]
+      resources: [pods]
+
+x-all-containers: &all-containers
+  name: containers
+  expression: >-
+    object.spec.containers
+    + object.spec.?initContainers.orValue([])
+    + object.spec.?ephemeralContainers.orValue([])
+
 resources:
-  - apiVersion: kyverno.io/v1
-    kind: ClusterPolicy
+  - apiVersion: policies.kyverno.io/v1
+    kind: ValidatingPolicy
     metadata:
       name: restrict-image-registries
     spec:
-      validationFailureAction: Audit
-      webhookConfiguration: {failurePolicy: Ignore}
-      background: true
-      rules:
-        - name: ecr-only
-          match:
-            any:
-              - resources: {kinds: [Pod], namespaces: [realworld]}
-          validate:
-            message: Images must come from *.dkr.ecr.us-east-1.amazonaws.com.
-            pattern:
-              spec:
-                =(initContainers):
-                  - image: "*.dkr.ecr.us-east-1.amazonaws.com/*"
-                containers:
-                  - image: "*.dkr.ecr.us-east-1.amazonaws.com/*"
-  - apiVersion: kyverno.io/v1
-    kind: ClusterPolicy
+      validationActions: [Audit]
+      failurePolicy: Ignore
+      evaluation:
+        background: {enabled: true}
+      matchConstraints: *match-realworld-pods
+      variables: [*all-containers]
+      validations:
+        - expression: >-
+            variables.containers.all(c,
+              c.image.matches('^[0-9]{12}\\.dkr\\.ecr\\.us-east-1\\.amazonaws\\.com/'))
+          message: Images must come from the account's ECR in us-east-1.
+
+  - apiVersion: policies.kyverno.io/v1
+    kind: ValidatingPolicy
     metadata:
       name: require-image-digest
     spec:
-      validationFailureAction: Audit
-      webhookConfiguration: {failurePolicy: Ignore}
-      background: true
-      rules:
-        - name: disallow-latest-tag
-          match:
-            any:
-              - resources: {kinds: [Pod], namespaces: [realworld]}
-          validate:
-            message: The latest tag is not allowed.
-            pattern:
-              spec:
-                =(initContainers):
-                  - image: "!*:latest"
-                containers:
-                  - image: "!*:latest"
-        - name: require-digest
-          match:
-            any:
-              - resources: {kinds: [Pod], namespaces: [realworld]}
-          validate:
-            message: Images must be referenced by digest (@sha256:...).
-            pattern:
-              spec:
-                =(initContainers):
-                  - image: "*@sha256:*"
-                containers:
-                  - image: "*@sha256:*"
-  - apiVersion: kyverno.io/v1
-    kind: ClusterPolicy
+      validationActions: [Audit]
+      failurePolicy: Ignore
+      evaluation:
+        background: {enabled: true}
+      matchConstraints: *match-realworld-pods
+      variables: [*all-containers]
+      validations:
+        - expression: variables.containers.all(c, c.image.contains('@sha256:'))
+          message: Images must be referenced by digest (@sha256:...).
+
+  - apiVersion: policies.kyverno.io/v1
+    kind: ValidatingPolicy
     metadata:
       name: require-requests-limits
     spec:
-      validationFailureAction: Audit
-      webhookConfiguration: {failurePolicy: Ignore}
-      background: true
-      rules:
-        - name: requests-and-limits
-          match:
-            any:
-              - resources: {kinds: [Pod], namespaces: [realworld]}
-          validate:
-            message: CPU and memory requests and a memory limit are required.
-            pattern:
-              spec:
-                containers:
-                  - resources:
-                      requests: {cpu: "?*", memory: "?*"}
-                      limits: {memory: "?*"}
-  - apiVersion: kyverno.io/v1
-    kind: ClusterPolicy
+      validationActions: [Audit]
+      failurePolicy: Ignore
+      evaluation:
+        background: {enabled: true}
+      matchConstraints: *match-realworld-pods
+      validations:
+        - expression: >-
+            object.spec.containers.all(c,
+              has(c.resources) && has(c.resources.requests) && has(c.resources.limits)
+              && 'cpu' in c.resources.requests && 'memory' in c.resources.requests
+              && 'memory' in c.resources.limits)
+          message: CPU and memory requests and a memory limit are required.
+
+  - apiVersion: policies.kyverno.io/v1
+    kind: ImageValidatingPolicy
     metadata:
       name: verify-image-signatures
     spec:
-      validationFailureAction: Audit
-      webhookConfiguration: {failurePolicy: Ignore}
-      background: true
-      rules:
-        - name: cosign-kms
-          match:
-            any:
-              - resources: {kinds: [Pod], namespaces: [realworld]}
-          verifyImages:
-            - imageReferences: ["*.dkr.ecr.us-east-1.amazonaws.com/*"]
-              mutateDigest: false
-              required: true
-              attestors:
-                - entries:
-                    - keys:
-                        publicKeys: TODO_COSIGN_PUBLIC_KEY
-                        rekor: {ignoreTlog: true}
-                        ctlog: {ignoreSCT: true}
+      validationActions: [Audit]
+      failurePolicy: Ignore
+      evaluation:
+        background: {enabled: true}
+      matchConstraints: *match-realworld-pods
+      matchImageReferences:
+        - glob: "*.dkr.ecr.us-east-1.amazonaws.com/*"
+      credentials:
+        providers: [amazon]
+      validationConfigurations:
+        mutateDigest: false
+        verifyDigest: true
+        required: true
+      attestors:
+        - name: cosign
+          cosign:
+            key:
+              data: TODO_COSIGN_PUBLIC_KEY
+            ctlog:
+              insecureIgnoreTlog: true
+              insecureIgnoreSCT: true
+      validations:
+        - expression: >-
+            images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+          message: Images must be signed with the cosign KMS key.

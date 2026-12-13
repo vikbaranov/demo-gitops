@@ -49,7 +49,9 @@ externalSecret:
 
 ingress:
   enabled: true
-  host: api-origin.dev.aws.sleepfox.ru
+  annotations:
+    alb.ingress.kubernetes.io/security-group-prefix-lists: pl-3b927c52
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
 
 networkPolicy:
   dbCidrs:

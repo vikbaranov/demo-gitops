@@ -2,6 +2,7 @@
 #   version : stacks/<cluster.yaml .stack>.yaml, overridden by cluster.yaml `overrides.<addon>.version`
 #   values  : addons/<a>/ → envs/<env>/addons/<a>/ → envs/<env>/clusters/<cluster>/addons/<a>/
 #             → valuesObject from the cluster secret (templatePatch)
+#   extra   : the kustomization at the stack's `additionalResources.path`, if set
 # ArgoCD itself is excluded here and handled by appset-argocd.yaml.
 # An add-on enabled in an environment but missing from the cluster's stack fails the
 # whole ApplicationSet (ErrorOccurred) without touching existing Applications.
@@ -131,6 +132,11 @@ spec:
         - repoURL: https://github.com/vikbaranov/demo-gitops.git
           targetRevision: main
           ref: values
+    {{- with dig "additionalResources" "path" "" (index .addons $a) }}
+        - repoURL: https://github.com/vikbaranov/demo-gitops.git
+          targetRevision: main
+          path: {{ . | quote }}
+    {{- end }}
     {{- if ne $ns "kube-system" }}
       syncPolicy:
         managedNamespaceMetadata:

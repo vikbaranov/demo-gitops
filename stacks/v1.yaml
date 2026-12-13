@@ -1,6 +1,7 @@
 # Stack v1: a tested set of add-on chart versions.
 # A cluster selects its stack in envs/<env>/clusters/<cluster>/cluster.yaml (`stack: v1`).
 # An add-on is enabled per environment by the presence of envs/<env>/addons/<addon>/.
+# `additionalResources.path`: a kustomization applied with the chart in the same Application.
 addons:
   argocd:
     chart: argo-cd
@@ -42,6 +43,8 @@ addons:
     repoURL: https://prometheus-community.github.io/helm-charts
     version: "96.2.1"
     namespace: monitoring
+    additionalResources:
+      path: addons/kube-prometheus-stack/manifests
   fluent-bit:
     chart: fluent-bit
     repoURL: https://fluent.github.io/helm-charts

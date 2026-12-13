@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Render an add-on exactly as ArgoCD would: the stack's chart version (or the cluster's override),
 # the value files addons/<a> -> envs/<env>/addons/<a> -> envs/<env>/clusters/<cluster>/addons/<a>
-# and the valuesObject that templatePatch in bootstrap/appset-addons.yaml derives from the cluster secret.
+# the valuesObject that templatePatch in bootstrap/appset-addons.yaml derives from the cluster secret
+# and the stack's additionalResources.path.
 # The cluster secret labels and annotations come from tests/fixtures/clusters/<cluster>.yaml.
 #
 #   scripts/render-addon.sh <env> <cluster> <addon>
@@ -13,7 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 META="$ROOT/tests/fixtures/clusters/$CLUSTER.yaml"
 CLUSTER_FILE="$ROOT/envs/$ENV_NAME/clusters/$CLUSTER/cluster.yaml"
 
-for tool in helm yq; do
+for tool in helm yq kustomize; do
   command -v "$tool" >/dev/null || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 [[ -f "$META" ]] || { echo "no cluster metadata fixture: $META" >&2; exit 1; }
@@ -62,3 +63,9 @@ fi
 # --repo needs no entry in the local repository list, which is therefore ignored
 values_object | HELM_REPOSITORY_CONFIG=/dev/null helm template "$ADDON" "${chart_ref[@]}" --version "$VERSION" --namespace "$(field namespace)" \
   --include-crds "${args[@]}"
+
+EXTRA="$(yq '.additionalResources.path // ""' <<<"$ENTRY")"
+if [[ -n "$EXTRA" ]]; then
+  echo "---"
+  kustomize build "$ROOT/$EXTRA"
+fi

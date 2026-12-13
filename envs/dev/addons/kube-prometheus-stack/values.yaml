@@ -3,12 +3,23 @@ alertmanager:
     route:
       receiver: telegram
       group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
       routes:
-        - receiver: "null"
+        # A daily heartbeat: no Watchdog message for a day means alerting itself is broken.
+        - receiver: telegram
           matchers: ['alertname = "Watchdog"']
+          group_wait: 0s
+          repeat_interval: 24h
+        - receiver: "null"
+          matchers: ['alertname = "InfoInhibitor"']
     receivers:
       - name: telegram
         telegram_configs:
           - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram/bot_token
             chat_id: -1005729959470
+            send_resolved: true
+            parse_mode: HTML
+            message: '{{ template "telegram.message" . }}'
       - name: "null"

@@ -65,6 +65,21 @@ The workflow `.github/workflows/pr.yaml` runs on each pull request.
 
 The diff compares the rendered manifests of the target branch and of the pull request. It uses the scripts of the pull request for both sides. It replaces generated certificates with `GENERATED`. The diff step is for information only. It does not fail the job.
 
+## Test the alert rules
+
+`make test-rules` checks the PrometheusRules of the add-ons with `promtool`. It also runs the unit tests in `tests/rules/`. The pull request workflow runs it too.
+
+1. Start Docker.
+2. Run this command:
+
+   ```bash
+   make test-rules
+   ```
+
+3. Make sure that the output shows `SUCCESS` for the check and for the tests.
+
+If you add or change a rule, add a test case to `tests/rules/<name>.test.yaml`.
+
 ## Test the ApplicationSets on kind
 
 `make test-appsets` tests `bootstrap/` on a local kind cluster. Use it after you change a file in `bootstrap/`.

@@ -1,0 +1,74 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-alerts
+spec:
+  groups:
+    - name: app
+      rules:
+        - alert: HighErrorRatio
+          expr: |
+            sum by (namespace, service) (rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+              / sum by (namespace, service) (rate(http_request_duration_seconds_count[5m])) > 0.05
+            and sum by (namespace, service) (rate(http_request_duration_seconds_count[5m])) > 0.1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.service }}: more than 5% of responses are 5xx"
+            description: "{{ $value | humanizePercentage }} of requests to {{ $labels.namespace }}/{{ $labels.service }} returned 5xx over the last 5 minutes."
+        - alert: HighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (namespace, service, le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.5
+            and on (namespace, service) sum by (namespace, service) (rate(http_request_duration_seconds_count[5m])) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.service }}: p95 latency above 500ms"
+            description: "p95 latency of {{ $labels.namespace }}/{{ $labels.service }} is {{ $value | humanizeDuration }} over the last 5 minutes."
+    - name: pods
+      rules:
+        - alert: PodRestarting
+          expr: sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m])) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }}: container {{ $labels.container }} keeps restarting"
+            description: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | printf \"%.0f\" }} times in the last 30 minutes."
+    - name: karpenter
+      rules:
+        - alert: KarpenterCloudProviderErrors
+          expr: sum by (controller, method, error) (increase(karpenter_cloudprovider_errors_total{error!="NodeClaimNotFoundError"}[15m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Karpenter: cloud provider errors ({{ $labels.error }})"
+            description: "Karpenter {{ $labels.controller }} got {{ $value | printf \"%.0f\" }} {{ $labels.error }} errors from {{ $labels.method }} in the last 15 minutes; nodes may fail to launch."
+        - alert: KarpenterReconcileErrors
+          expr: sum by (controller) (rate(controller_runtime_reconcile_errors_total{job="karpenter"}[10m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Karpenter: controller {{ $labels.controller }} fails to reconcile"
+            description: "Karpenter controller {{ $labels.controller }} has been returning reconcile errors for 15 minutes."
+        - alert: KarpenterMetricsAbsent
+          expr: absent(up{job="karpenter"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Karpenter: no metrics"
+            description: "Prometheus has not scraped Karpenter for 15 minutes; Karpenter alerts cannot fire."
+    - name: keda
+      rules:
+        - alert: KedaFallbackActive
+          expr: kube_keda_scaledobject_status_condition{type="Fallback"} == 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.name }}: KEDA fallback is active"
+            description: "KEDA cannot read the scaler metrics of ScaledObject {{ $labels.namespace }}/{{ $labels.name }} and holds the fallback replica count."

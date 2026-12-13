@@ -5,3 +5,24 @@ resources:
   - storageclass-gp3.yaml
   - alertmanager-telegram.yaml
   - grafana-admin.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: grafana-dashboard-service
+    files:
+      - dashboards/service.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-nodes
+    files:
+      - dashboards/nodes.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-database
+    files:
+      - dashboards/database.json
+    options:
+      labels:
+        grafana_dashboard: "1"

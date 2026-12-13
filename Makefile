@@ -7,8 +7,9 @@ RENDERED ?= .tmp/rendered
 
 .PHONY: validate render test-appsets
 
-## validate: schema-check bootstrap/ and every rendered add-on and app, check stack versions, forbid Secrets in Git
+## validate: schema-check bootstrap/ and every rendered add-on and app, check stack versions and dashboards, forbid Secrets in Git
 validate: render
+	jq -e '.uid and .title and .panels' addons/*/manifests/dashboards/*.json >/dev/null
 	$(KUBECONFORM) bootstrap/
 	$(KUBECONFORM) -skip CustomResourceDefinition $(RENDERED)
 	yq -e '.addons | to_entries | all_c(.value.version != null and .value.version != "")' stacks/*.yaml

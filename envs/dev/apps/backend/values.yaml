@@ -27,8 +27,25 @@ externalSecret:
       store: secrets-manager
       key: apps/backend
       property: jwt_key
-  # POSTGRES_USER and POSTGRES_PASSWORD: TODO_RDS_SECRET (the data layer exports db_master_secret_arn)
-  dataFrom: []
+  dataFrom:
+    - find:
+        tags:
+          aws:rds:primaryDBInstanceArn: arn:aws:rds:us-east-1:502321681138:db:dev-postgres
+      rewrite:
+        - regexp:
+            source: rds!db-[0-9a-f-]+
+            target: rds
+      sourceRef:
+        storeRef:
+          kind: ClusterSecretStore
+          name: aws-secrets-manager
+  template:
+    data:
+      POSTGRES_HOST: "{{ .POSTGRES_HOST }}"
+      POSTGRES_PORT: "{{ .POSTGRES_PORT }}"
+      POSTGRES_USER: "{{ (.rds | fromJson).username }}"
+      POSTGRES_PASSWORD: "{{ (.rds | fromJson).password }}"
+      JWT_KEY: "{{ .JWT_KEY }}"
 
 ingress:
   enabled: true

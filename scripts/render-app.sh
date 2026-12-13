@@ -4,8 +4,8 @@
 # and the parameters that bootstrap/appset-apps.yaml sets from release.yaml and the cluster secret.
 # The cluster secret annotations and labels come from tests/fixtures/clusters/<cluster>.yaml.
 #
-# The chart is read from a demo-helm-charts checkout: $CHARTS_DIR if set, otherwise a shallow
-# fetch of $CHARTS_REF (a branch, tag or commit) into a temporary directory.
+# The chart comes from a demo-helm-charts checkout: $CHARTS_DIR if set, else the tag v<chartVersion>.
+# Set $CHARTS_REF to use a different branch, tag or commit.
 #
 #   scripts/render-app.sh <env> <cluster> <app>
 set -euo pipefail
@@ -16,13 +16,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 META="$ROOT/tests/fixtures/clusters/$CLUSTER.yaml"
 RELEASE="$ROOT/envs/$ENV_NAME/apps/$APP/release.yaml"
 CHARTS_REPO_URL="https://github.com/vikbaranov/demo-helm-charts.git"
-CHARTS_REF="${CHARTS_REF:-5cac6526eb4baccc2db9fa526d6681f3f387d87c}"
 
 for tool in helm yq git; do
   command -v "$tool" >/dev/null || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 [[ -f "$META" ]] || { echo "no cluster metadata fixture: $META" >&2; exit 1; }
 [[ -f "$RELEASE" ]] || { echo "no release file: $RELEASE" >&2; exit 1; }
+CHART_VERSION="$(yq -e '.chartVersion' "$RELEASE")"
+CHARTS_REF="${CHARTS_REF:-v$CHART_VERSION}"
 
 if [[ -z "${CHARTS_DIR:-}" ]]; then
   CHARTS_DIR="$(mktemp -d)"
@@ -40,7 +41,6 @@ for f in \
 done
 
 ECR="$(yq -e '.annotations.aws_account_id' "$META").dkr.ecr.$(yq -e '.labels.region' "$META").amazonaws.com"
-CHART_VERSION="$(yq -e '.chartVersion' "$RELEASE")"
 [[ "$(yq -e '.version' "$CHARTS_DIR/charts/app/Chart.yaml")" == "$CHART_VERSION" ]] ||
   { echo "chart in $CHARTS_DIR is not version $CHART_VERSION" >&2; exit 1; }
 

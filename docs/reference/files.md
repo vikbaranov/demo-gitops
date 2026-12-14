@@ -101,7 +101,6 @@ The add-on `argocd` uses layers 1 to 3 only.
 | Add-on | Keys |
 |---|---|
 | `aws-load-balancer-controller` | `clusterName`, `region`, `vpcId` |
-| `external-dns` | `txtOwnerId` |
 | `karpenter` | `settings.clusterName`, `settings.interruptionQueue`, `controller.env` |
 | `karpenter-config` | `clusterName`, `nodeRole` |
 | `fluent-bit` | `clusterName`, `region` |
@@ -113,6 +112,7 @@ The add-on `argocd` uses layers 1 to 3 only.
 |---|---|
 | `global.ecrRegistry` | `<aws_account_id>.dkr.ecr.<region>.amazonaws.com` |
 | `global.clusterName` | `name` of the cluster Secret |
+| `targetGroupBinding.targetGroupARN` | annotation `target_group_arn.<app>` of the cluster Secret, or empty |
 | `image.digest` | `image.digest` of `release.yaml` |
 | `migrations.image.digest` | `migrations.digest` of `release.yaml`, or empty |
 

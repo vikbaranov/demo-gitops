@@ -40,14 +40,7 @@ grafana:
         defaultRegion: us-east-1
 ```
 
-For an application, use `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml`. Example from `envs/dev/clusters/dev-shared/apps/backend/values.yaml`:
-
-```yaml
-ingress:
-  weight: 0
-  annotations:
-    alb.ingress.kubernetes.io/load-balancer-name: dev-shared-backend
-```
+For an application, use `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml`.
 
 ## Limits
 
@@ -56,12 +49,11 @@ ingress:
    | Target | Keys |
    |---|---|
    | `aws-load-balancer-controller` | `clusterName`, `region`, `vpcId` |
-   | `external-dns` | `txtOwnerId` |
    | `karpenter` | `settings.clusterName`, `settings.interruptionQueue`, `controller.env` |
    | `karpenter-config` | `clusterName`, `nodeRole` |
    | `fluent-bit` | `clusterName`, `region` |
    | `kube-prometheus-stack` | `prometheus.prometheusSpec.externalLabels.cluster` |
-   | Applications | `global.ecrRegistry`, `global.clusterName`, `image.digest`, `migrations.image.digest` |
+   | Applications | `global.ecrRegistry`, `global.clusterName`, `targetGroupBinding.targetGroupARN`, `image.digest`, `migrations.image.digest` |
 
 2. If you set a list, write the full list. Helm replaces lists. It does not merge them.
 3. If you set a string, write the full string. For example, if you change `config.outputs` of `fluent-bit`, copy the full `[OUTPUT]` block from `addons/fluent-bit/values.yaml`.

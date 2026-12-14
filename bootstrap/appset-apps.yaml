@@ -54,6 +54,8 @@ spec:
                 value: '{{ index .metadata.annotations "aws_account_id" }}.dkr.ecr.{{ .metadata.labels.region }}.amazonaws.com'
               - name: global.clusterName
                 value: "{{ .name }}"
+              - name: targetGroupBinding.targetGroupARN
+                value: '{{ index .metadata.annotations (printf "target_group_arn.%s" .app.path.basename) }}'
               - name: image.digest
                 value: "{{ .image.digest }}"
               - name: migrations.image.digest

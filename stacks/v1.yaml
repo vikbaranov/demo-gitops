@@ -18,11 +18,6 @@ addons:
     repoURL: https://aws.github.io/eks-charts
     version: "3.7.1"
     namespace: kube-system
-  external-dns:
-    chart: external-dns
-    repoURL: https://kubernetes-sigs.github.io/external-dns
-    version: "1.24.0"
-    namespace: external-dns
   karpenter:
     chart: karpenter
     repoURL: public.ecr.aws/karpenter

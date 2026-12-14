@@ -1,4 +1,4 @@
-chartVersion: "0.3.1"
+chartVersion: "0.4.0"
 image:
   digest: "sha256:3095c85d6e2a26a23380dbd0dc887657e94f40c7746f16746000b65b8085a689"
 migrations:

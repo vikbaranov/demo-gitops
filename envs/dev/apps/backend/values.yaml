@@ -19,18 +19,18 @@ externalSecret:
   data:
     - secretKey: POSTGRES_HOST
       store: parameter-store
-      key: /infra/dev/us-east-1/data/db_address
+      key: /infra/dev/us-east-1/data/realworld/db_address
     - secretKey: POSTGRES_PORT
       store: parameter-store
-      key: /infra/dev/us-east-1/data/db_port
+      key: /infra/dev/us-east-1/data/realworld/db_port
     - secretKey: JWT_KEY
       store: secrets-manager
-      key: apps/backend
+      key: apps/dev/backend
       property: jwt_key
   dataFrom:
     - find:
         tags:
-          aws:rds:primaryDBInstanceArn: arn:aws:rds:us-east-1:502321681138:db:dev-postgres
+          aws:rds:primaryDBInstanceArn: arn:aws:rds:us-east-1:502321681138:db:dev-realworld
       rewrite:
         - regexp:
             source: rds!db-[0-9a-f-]+
@@ -47,11 +47,8 @@ externalSecret:
       POSTGRES_PASSWORD: "{{ (.rds | fromJson).password }}"
       JWT_KEY: "{{ .JWT_KEY }}"
 
-ingress:
+targetGroupBinding:
   enabled: true
-  annotations:
-    alb.ingress.kubernetes.io/security-group-prefix-lists: pl-3b927c52
-    alb.ingress.kubernetes.io/healthcheck-path: /healthz
 
 networkPolicy:
   dbCidrs:

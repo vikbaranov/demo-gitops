@@ -66,7 +66,7 @@ helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --versio
 log "temporary repository copy in $WORK/repo"
 mkdir -p "$WORK/repo"
 rsync -a --exclude .git --exclude .superpowers --exclude /tests "$ROOT/" "$WORK/repo/"
-rsync -a "$ROOT/tests/appset/fixtures/" "$WORK/repo/"
+rsync -a --checksum "$ROOT/tests/appset/fixtures/" "$WORK/repo/"
 { grep -rlF "$REPO_URL" "$WORK/repo" || true; } | while read -r f; do
   sed -i.bak "s#${REPO_URL}#${TEST_REPO_URL}#g" "$f" && rm -f "$f.bak"
 done
@@ -136,6 +136,7 @@ metadata:
     vpc_id: vpc-0123456789abcdef0
     karpenter_node_role: dev-shared-karpenter-node
     karpenter_interruption_queue: dev-shared-karpenter
+    target_group_arn.backend: arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/dev-shared-backend/0123456789abcdef
 type: Opaque
 stringData:
   name: dev-shared
@@ -171,7 +172,6 @@ EXPECTED_APPS="$(printf '%s\n' \
   dev-shared-argocd \
   dev-shared-aws-load-balancer-controller \
   dev-shared-backend \
-  dev-shared-external-dns \
   dev-shared-external-secrets \
   dev-shared-fluent-bit \
   dev-shared-karpenter \
@@ -267,7 +267,7 @@ expect "argocd-config destination" "https://kubernetes.default.svc argocd" \
 # (repo, destination or resource not allowed). The `bogus` Application is never generated, so no exceptions.
 expect "no Application has InvalidSpecError" "" "$(kubectl -n argocd get applications -o json |
   jq -r '.items[] | select(any(.status.conditions[]?; .type == "InvalidSpecError")) | .metadata.name' | sort | tr '\n' ' ')"
-for a in dev-shared-argocd dev-shared-aws-load-balancer-controller dev-shared-external-dns dev-shared-external-secrets dev-shared-fluent-bit dev-shared-karpenter dev-shared-karpenter-config dev-shared-keda dev-shared-kube-prometheus-stack dev-shared-kyverno dev-shared-kyverno-policies dev-shared-reloader argocd-config; do
+for a in dev-shared-argocd dev-shared-aws-load-balancer-controller dev-shared-external-secrets dev-shared-fluent-bit dev-shared-karpenter dev-shared-karpenter-config dev-shared-keda dev-shared-kube-prometheus-stack dev-shared-kyverno dev-shared-kyverno-policies dev-shared-reloader argocd-config; do
   expect "$a project" "platform" "$(app_json "$a" | jq -r '.spec.project')"
 done
 expect "dev-shared-backend project" "apps" "$(jq -r '.spec.project' <<<"$BACKEND")"
@@ -284,11 +284,50 @@ expect "dev-shared-backend valueFiles" \
 expect "dev-shared-backend migrations.image.digest parameter" "sha256:$(printf 'b%.0s' {1..64})" "$(param migrations.image.digest)"
 expect "dev-shared-backend global.ecrRegistry parameter" "000000000000.dkr.ecr.us-east-1.amazonaws.com" "$(param global.ecrRegistry)"
 expect "dev-shared-backend global.clusterName parameter" "dev-shared" "$(param global.clusterName)"
+expect "dev-shared-backend targetGroupBinding.targetGroupARN parameter = cluster secret annotation" \
+  "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/dev-shared-backend/0123456789abcdef" \
+  "$(param targetGroupBinding.targetGroupARN)"
+
+# a second cluster with its own annotation: the parameter must come from the cluster of the Application
+log "cluster secret dev-green"
+kubectl apply -f - <<'EOF2'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dev-green
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    env: dev
+    cluster: dev-green
+    region: us-east-1
+  annotations:
+    aws_account_id: "000000000000"
+    vpc_id: vpc-0123456789abcdef1
+    karpenter_node_role: dev-green-karpenter-node
+    karpenter_interruption_queue: dev-green-karpenter
+    target_group_arn.backend: arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/dev-green-backend/fedcba9876543210
+type: Opaque
+stringData:
+  name: dev-green
+  server: https://kubernetes.default.svc
+  config: '{"tlsClientConfig":{"insecure":false}}'
+EOF2
+deadline=$((SECONDS + PHASE1_TIMEOUT))
+until [[ "$(app_json dev-green-backend | jq -r '.metadata.name // empty')" == "dev-green-backend" || $SECONDS -ge $deadline ]]; do sleep 5; done
+expect "dev-green-backend targetGroupBinding.targetGroupARN parameter = its own cluster secret annotation" \
+  "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/dev-green-backend/fedcba9876543210" \
+  "$(app_json dev-green-backend | jq -r '.spec.sources[0].helm.parameters[]? | select(.name == "targetGroupBinding.targetGroupARN") | .value')"
 
 WEB="$(app_json dev-shared-web)"
 expect "dev-shared-web (release without migrations) migrations.image.digest parameter has no value" "unset" \
   "$(jq -r '.spec.sources[0].helm.parameters[]? | select(.name == "migrations.image.digest") | .value // "unset"' <<<"$WEB")"
+expect "dev-shared-web (no target_group_arn.web annotation) targetGroupBinding.targetGroupARN parameter is empty" "" \
+  "$(jq -r '.spec.sources[0].helm.parameters[]? | select(.name == "targetGroupBinding.targetGroupARN") | .value // ""' <<<"$WEB")"
 
+RENDERED_BACKEND="$("$ROOT/scripts/render-app.sh" dev dev-shared backend)"
+expect "dev-shared backend renders a TargetGroupBinding and no Ingress" "TargetGroupBinding" \
+  "$(yq -N 'select(.kind == "TargetGroupBinding" or .kind == "Ingress") | .kind' <<<"$RENDERED_BACKEND")"
 if "$ROOT/scripts/render-app.sh" dev dev-shared backend |
   kubeconform -strict -summary -skip CustomResourceDefinition -schema-location default \
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/d2e317b7e8745be8edec578f8fab731be1a4a345/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'; then
@@ -325,7 +364,7 @@ log "phase 2 assertions"
 if grep -q bogus <<<"$MSG"; then pass "ApplicationSet addons: ErrorOccurred=True mentions bogus ($MSG)"; else fail "ApplicationSet addons: ErrorOccurred=True mentions bogus (got: '${MSG}')"; fi
 # give the controller time to (wrongly) delete phase 1 Applications before asserting they survive
 sleep 10
-expect "all phase 1 Applications are still present" "$EXPECTED_APPS" "$(apps)"
+expect "all phase 1 Applications are still present" "$EXPECTED_APPS" "$(apps | grep -v '^dev-green-' || true)"
 
 echo
 if [[ $FAILURES -gt 0 ]]; then

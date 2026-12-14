@@ -35,7 +35,6 @@ values_object() {
     .name as $n | .labels.region as $region | .annotations as $an |
     {
       "aws-load-balancer-controller": {"clusterName": $n, "region": $region, "vpcId": $an.vpc_id},
-      "external-dns": {"txtOwnerId": $n},
       "karpenter": {"settings": {"clusterName": $n, "interruptionQueue": $an.karpenter_interruption_queue}, "controller": {"env": [{"name": "AWS_REGION", "value": $region}]}},
       "karpenter-config": {"clusterName": $n, "nodeRole": $an.karpenter_node_role},
       "fluent-bit": {"clusterName": $n, "region": $region},

@@ -57,5 +57,6 @@ helm template "$APP" "$CHARTS_DIR/charts/app" --namespace realworld \
   "${args[@]}" \
   --set "global.ecrRegistry=$ECR" \
   --set "global.clusterName=$(yq -e '.name' "$META")" \
+  --set "targetGroupBinding.targetGroupARN=$(yq -e ".annotations[\"target_group_arn.$APP\"] // \"\"" "$META")" \
   --set "image.digest=$(digest .image.digest)" \
   --set "migrations.image.digest=$(digest .migrations.digest)"

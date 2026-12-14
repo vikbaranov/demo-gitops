@@ -181,14 +181,7 @@ A value layer is one source of Helm values. Argo CD merges the value layers in a
 | 2 | `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml` | One cluster. |
 | 3 | `parameters` | Values from the cluster Secret and `release.yaml`. |
 
-An example of a cluster value layer for an application is `envs/dev/clusters/dev-shared/apps/backend/values.yaml`:
-
-```yaml
-ingress:
-  weight: 0
-  annotations:
-    alb.ingress.kubernetes.io/load-balancer-name: dev-shared-backend
-```
+The cluster value layer for an application is `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml`.
 
 ### Rule 1: every value file is optional
 
@@ -203,7 +196,6 @@ The `templatePatch` of the ApplicationSet `addons` sets these `valuesObject` key
 | Add-on | Keys | Source |
 |---|---|---|
 | `aws-load-balancer-controller` | `clusterName`, `region`, `vpcId` | `name`, label `region`, annotation `vpc_id` |
-| `external-dns` | `txtOwnerId` | `name` |
 | `karpenter` | `settings.clusterName`, `settings.interruptionQueue`, `controller.env` | `name`, annotation `karpenter_interruption_queue`, label `region` (`AWS_REGION`) |
 | `karpenter-config` | `clusterName`, `nodeRole` | `name`, annotation `karpenter_node_role` |
 | `fluent-bit` | `clusterName`, `region` | `name`, label `region` |
@@ -217,6 +209,7 @@ The ApplicationSet `apps` sets these `parameters`:
 |---|---|
 | `global.ecrRegistry` | `<aws_account_id>.dkr.ecr.<region>.amazonaws.com` from the cluster Secret |
 | `global.clusterName` | `name` of the cluster Secret |
+| `targetGroupBinding.targetGroupARN` | annotation `target_group_arn.<app>` of the cluster Secret, or empty |
 | `image.digest` | `image.digest` in `release.yaml` |
 | `migrations.image.digest` | `migrations.digest` in `release.yaml`, or empty |
 

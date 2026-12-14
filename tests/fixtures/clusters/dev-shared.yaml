@@ -9,3 +9,4 @@ annotations:
   vpc_id: vpc-0123456789abcdef0
   karpenter_node_role: dev-shared-karpenter-node
   karpenter_interruption_queue: dev-shared-karpenter
+  target_group_arn.backend: arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/dev-shared-backend/0123456789abcdef

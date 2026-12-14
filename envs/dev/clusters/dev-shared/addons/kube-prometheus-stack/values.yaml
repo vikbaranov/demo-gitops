@@ -1,0 +1,10 @@
+grafana:
+  additionalDataSources:
+    # Credentials come from the Grafana Pod Identity role.
+    - name: CloudWatch
+      type: cloudwatch
+      uid: cloudwatch
+      access: proxy
+      jsonData:
+        authType: default
+        defaultRegion: us-east-1

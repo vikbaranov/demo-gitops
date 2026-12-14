@@ -1,2 +1,4 @@
 ingress:
   weight: 0
+  annotations:
+    alb.ingress.kubernetes.io/load-balancer-name: dev-shared-backend

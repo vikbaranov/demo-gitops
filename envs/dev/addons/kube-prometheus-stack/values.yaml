@@ -12,13 +12,3 @@ alertmanager:
           - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram/bot_token
             chat_id: -1005729959470
       - name: "null"
-grafana:
-  additionalDataSources:
-    # Credentials come from the Grafana Pod Identity role.
-    - name: CloudWatch
-      type: cloudwatch
-      uid: cloudwatch
-      access: proxy
-      jsonData:
-        authType: default
-        defaultRegion: us-east-1

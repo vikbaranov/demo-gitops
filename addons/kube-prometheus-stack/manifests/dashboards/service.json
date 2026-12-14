@@ -70,6 +70,16 @@
           "text": "/eks/dev-shared/containers",
           "value": "/eks/dev-shared/containers"
         }
+      },
+      {
+        "name": "search",
+        "label": "Search logs",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
@@ -365,7 +375,7 @@
           "logGroupNames": [
             "$log_group"
           ],
-          "expression": "fields @timestamp, @message | filter kubernetes.namespace_name = \"$namespace\" | sort @timestamp desc | limit 200",
+          "expression": "fields @timestamp, @message | filter kubernetes.namespace_name = \"$namespace\" | filter @message like /(?i)$search/ | sort @timestamp desc | limit 200",
           "id": ""
         }
       ]

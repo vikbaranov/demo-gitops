@@ -365,7 +365,7 @@
           "logGroupNames": [
             "$log_group"
           ],
-          "expression": "fields @timestamp, log | filter kubernetes.namespace_name = \"$namespace\" | sort @timestamp desc | limit 200",
+          "expression": "fields @timestamp, @message | filter kubernetes.namespace_name = \"$namespace\" | sort @timestamp desc | limit 200",
           "id": ""
         }
       ]

@@ -5,6 +5,7 @@ resources:
   - storageclass-gp3.yaml
   - alertmanager-telegram.yaml
   - grafana-admin.yaml
+  - prometheusrule-platform.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

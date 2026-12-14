@@ -1,6 +1,7 @@
 prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
     retention: 10d
     resources:
       requests:
@@ -17,6 +18,22 @@ prometheus:
             requests:
               storage: 20Gi
 alertmanager:
+  templateFiles:
+    telegram.tmpl: |-
+      {{ define "telegram.message" }}
+      {{- range .Alerts }}
+      <b>{{ if eq .Status "firing" }}FIRING{{ else }}RESOLVED{{ end }}: {{ .Labels.alertname | html }}</b> ({{ .Labels.severity | html }})
+      {{- with .Labels.cluster }}
+      Cluster: {{ . | html }}{{ end }}
+      {{- with .Labels.namespace }}
+      Namespace: {{ . | html }}{{ end }}
+      {{- with .Annotations.summary }}
+      {{ . | html }}{{ end }}
+      {{- with .Annotations.description }}
+      <i>{{ . | html }}</i>{{ end }}
+      Since: {{ .StartsAt.Format "2006-01-02 15:04 MST" }}
+      {{ end }}
+      {{- end }}
   alertmanagerSpec:
     secrets: [alertmanager-telegram]
     resources:
@@ -48,6 +65,46 @@ prometheusOperator:
     limits:
       memory: 128Mi
 kube-state-metrics:
+  rbac:
+    extraRules:
+      - apiGroups:
+          - keda.sh
+        resources:
+          - scaledobjects
+        verbs:
+          - list
+          - watch
+  customResourceState:
+    enabled: true
+    config:
+      spec:
+        resources:
+          - groupVersionKind:
+              group: keda.sh
+              version: v1alpha1
+              kind: ScaledObject
+            metricNamePrefix: kube_keda_scaledobject
+            labelsFromPath:
+              name:
+                - metadata
+                - name
+              namespace:
+                - metadata
+                - namespace
+            metrics:
+              - name: status_condition
+                help: ScaledObject conditions, 1 when the condition is True.
+                each:
+                  type: Gauge
+                  gauge:
+                    path:
+                      - status
+                      - conditions
+                    labelsFromPath:
+                      type:
+                        - type
+                    valueFrom:
+                      - status
   resources:
     requests:
       cpu: 10m

@@ -50,6 +50,9 @@ jobs:
       - name: Validate
         run: make validate
 
+      - name: Test alert rules
+        run: make test-rules
+
       # Informational: what this PR changes in the rendered manifests.
       # HEAD is the PR merge commit, its first parent is the target branch.
       - name: Diff rendered manifests

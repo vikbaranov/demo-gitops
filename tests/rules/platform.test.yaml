@@ -1,0 +1,34 @@
+rule_files:
+  - platform.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{namespace="realworld",service="backend",route="/api/articles",status="200"}'
+        values: 0+60x20
+      - series: 'http_request_duration_seconds_count{namespace="realworld",service="backend",route="/api/articles",status="500"}'
+        values: 0+12x20
+      - series: 'kube_keda_scaledobject_status_condition{namespace="realworld",name="backend",type="Fallback"}'
+        values: 0 0 1x10
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HighErrorRatio
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: realworld
+              service: backend
+            exp_annotations:
+              summary: "realworld/backend: more than 5% of responses are 5xx"
+              description: "16.67% of requests to realworld/backend returned 5xx over the last 5 minutes."
+      - eval_time: 5m
+        alertname: KedaFallbackActive
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: realworld
+              name: backend
+              type: Fallback
+            exp_annotations:
+              summary: "realworld/backend: KEDA fallback is active"
+              description: "KEDA cannot read the scaler metrics of ScaledObject realworld/backend and holds the fallback replica count."

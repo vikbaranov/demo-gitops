@@ -7,10 +7,33 @@ configs:
     policy.default: role:readonly
 dex:
   enabled: false
+controller:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+repoServer:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+applicationSet:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
 server:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
   ingress:
     enabled: false
 notifications:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
   secret:
     create: false
   notifiers:

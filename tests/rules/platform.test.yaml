@@ -32,3 +32,152 @@ tests:
             exp_annotations:
               summary: "realworld/backend: KEDA fallback is active"
               description: "KEDA cannot read the scaler metrics of ScaledObject realworld/backend and holds the fallback replica count."
+  - interval: 1m
+    input_series:
+      - series: 'argocd_app_info{name="dev-shared-backend",project="apps",sync_status="OutOfSync",health_status="Healthy"}'
+        values: 1x40
+      - series: 'argocd_app_info{name="dev-shared-keda",project="addons",sync_status="Synced",health_status="Healthy"}'
+        values: 1x40
+      - series: 'argocd_notifications_deliveries_total{service="telegram",trigger="on-sync-failed",succeeded="false"}'
+        values: 0 0 1 2 2x40
+      - series: 'argocd_notifications_deliveries_total{service="telegram",trigger="on-sync-failed",succeeded="true"}'
+        values: 0+1x40
+      - series: 'up{job="argocd-application-controller-metrics"}'
+        values: 1x40
+      - series: 'externalsecret_status_condition{exported_namespace="realworld",name="backend",condition="Ready",status="False"}'
+        values: 0 0 1x40
+      - series: 'externalsecret_status_condition{exported_namespace="realworld",name="backend",condition="Ready",status="True"}'
+        values: 1 1 0x40
+      - series: 'externalsecret_status_condition{exported_namespace="monitoring",name="grafana-admin",condition="Ready",status="False"}'
+        values: 0x40
+      - series: 'fluentbit_output_dropped_records_total{name="cloudwatch_logs.0",pod="fluent-bit-a"}'
+        values: 0 0 5 5 5x40
+      - series: 'fluentbit_output_dropped_records_total{name="cloudwatch_logs.0",pod="fluent-bit-b"}'
+        values: 0x40
+      - series: 'fluentbit_output_errors_total{name="cloudwatch_logs.0",pod="fluent-bit-a"}'
+        values: 0+1x40
+      - series: 'keda_scaled_object_errors_total{exported_namespace="realworld",scaledObject="backend"}'
+        values: 0+3x40
+      - series: 'controller_runtime_reconcile_errors_total{job="aws-load-balancer-controller",controller="targetGroupBinding"}'
+        values: 0+1x40
+      - series: 'controller_runtime_reconcile_errors_total{job="aws-load-balancer-controller",controller="ingress"}'
+        values: 0x40
+      - series: 'coredns_dns_responses_total{rcode="SERVFAIL"}'
+        values: 0+10x40
+      - series: 'coredns_dns_responses_total{rcode="NOERROR"}'
+        values: 0+90x40
+      - series: 'apiserver_admission_webhook_rejection_count{name="validate.kyverno.svc-fail",error_type="calling_webhook_error"}'
+        values: 0 0 4 4x40
+      - series: 'apiserver_admission_webhook_rejection_count{name="validate.kyverno.svc-fail",error_type="no_error"}'
+        values: 0+1x40
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: ArgoCDAppOutOfSync
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: ArgoCDAppOutOfSync
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: dev-shared-backend
+              project: apps
+            exp_annotations:
+              summary: "Argo CD: application dev-shared-backend is out of sync"
+              description: "Application dev-shared-backend of project apps has been OutOfSync for 30 minutes."
+      - eval_time: 5m
+        alertname: ArgoCDNotificationDeliveryFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: telegram
+              trigger: on-sync-failed
+            exp_annotations:
+              summary: "Argo CD: notification delivery to telegram fails"
+              description: "Argo CD failed to deliver 2 notifications of trigger on-sync-failed to telegram in the last 15 minutes."
+      - eval_time: 30m
+        alertname: ArgoCDNotificationDeliveryFailed
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ArgoCDMetricsAbsent
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: ExternalSecretNotReady
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: ExternalSecretNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              exported_namespace: realworld
+              name: backend
+            exp_annotations:
+              summary: "realworld/backend: ExternalSecret is not ready"
+              description: "External Secrets Operator has not synced ExternalSecret realworld/backend for 10 minutes; the Secret can be missing or stale."
+      - eval_time: 5m
+        alertname: FluentBitRecordsDropped
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: cloudwatch_logs.0
+            exp_annotations:
+              summary: "Fluent Bit: output cloudwatch_logs.0 drops log records"
+              description: "Fluent Bit dropped 5 log records of output cloudwatch_logs.0 in the last 15 minutes; these logs are lost."
+      - eval_time: 30m
+        alertname: FluentBitRecordsDropped
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: FluentBitOutputErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: cloudwatch_logs.0
+            exp_annotations:
+              summary: "Fluent Bit: output cloudwatch_logs.0 fails to send logs"
+              description: "Fluent Bit output cloudwatch_logs.0 has been returning errors for 15 minutes; log delivery is delayed and records may be dropped."
+      - eval_time: 20m
+        alertname: FluentBitMetricsAbsent
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Fluent Bit: no metrics"
+              description: "Prometheus has not scraped Fluent Bit for 15 minutes; Fluent Bit alerts cannot fire."
+      - eval_time: 15m
+        alertname: KedaScaledObjectErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              exported_namespace: realworld
+              scaledObject: backend
+            exp_annotations:
+              summary: "realworld/backend: KEDA scaler errors"
+              description: "KEDA got 30 errors from the scalers of ScaledObject realworld/backend in the last 10 minutes."
+      - eval_time: 20m
+        alertname: AwsLoadBalancerControllerReconcileErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              controller: targetGroupBinding
+            exp_annotations:
+              summary: "AWS Load Balancer Controller: controller targetGroupBinding fails to reconcile"
+              description: "AWS Load Balancer Controller controller targetGroupBinding has been returning reconcile errors for 15 minutes; targets may not be registered."
+      - eval_time: 15m
+        alertname: CoreDNSErrorsHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "CoreDNS: more than 5% of responses are SERVFAIL"
+              description: "10% of CoreDNS responses were SERVFAIL over the last 5 minutes."
+      - eval_time: 10m
+        alertname: AdmissionWebhookCallErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: validate.kyverno.svc-fail
+            exp_annotations:
+              summary: "Admission webhook validate.kyverno.svc-fail does not answer"
+              description: "The API server rejected 4 requests in the last 15 minutes because it could not call the webhook validate.kyverno.svc-fail."
+      - eval_time: 30m
+        alertname: AdmissionWebhookCallErrors
+        exp_alerts: []

@@ -20,3 +20,12 @@ resources:
     limits:
       cpu: 50m
       memory: 64Mi
+prometheus:
+  operator:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  metricServer:
+    enabled: true
+    serviceMonitor:
+      enabled: true

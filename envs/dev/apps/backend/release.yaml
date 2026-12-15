@@ -1,5 +1,5 @@
 chartVersion: "0.4.0"
 image:
-  digest: "sha256:fd4d9d201177bf1742edad3a74fa92b3cae3e7d93d4dbe5d527c306b524b3d9b"
+  digest: "sha256:9c1dab423504e17d020b4ba9aadf1c7e82d21ced7b85c87652fabfbcb8be744a"
 migrations:
-  digest: "sha256:962254878e6b3016467340ae7fdcefe3929badba0efb5905e1c8b50729e49319"
+  digest: "sha256:0cc048993693e72374d36695ba8116ef8d2e3027cac5e349e74697f1256bcf92"

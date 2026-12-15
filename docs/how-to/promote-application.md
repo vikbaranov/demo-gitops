@@ -4,12 +4,20 @@ Use this guide to copy the release of an application from one environment to a d
 
 The environment `prod` has no cluster. No Application reads `envs/prod/`. A promotion to `prod` changes only the file.
 
+## Automatic promotion from dev
+
+After each sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit that it synced. When this status is `success` in `dev`, the workflow `promote` starts. It copies `envs/dev/apps/<app>/release.yaml` of that commit to `envs/prod/apps/<app>/release.yaml` and opens the pull request `Promote <app> to prod`. Thus the pull request contains only a release that runs in `dev`.
+
+The workflow skips an application that has no `envs/prod/apps/<app>/release.yaml`. The other statuses (`pending`, `failure`) and the statuses of other contexts start a run that skips all jobs.
+
+To promote, examine and merge the pull request. See steps 5 to 7 below.
+
 ## Before you start
 
 - Make sure that `envs/<to>/apps/<app>/release.yaml` exists. If it does not, add the application to the environment first. See [Add an application](add-application.md).
 - Make sure that the release works in the source environment.
 
-## Promote
+## Promote by hand
 
 1. Open **Actions** in GitHub. Select the workflow `promote`.
 2. Select **Run workflow**. Use the branch `main`.

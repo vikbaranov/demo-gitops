@@ -19,6 +19,7 @@ This repository holds the Argo CD configuration of the RealWorld demo on AWS EKS
 | [Override values](how-to/override-values.md) | Change add-on or application values for one environment or one cluster. |
 | [Upgrade an add-on](how-to/upgrade-addon.md) | Change the chart version of an add-on. |
 | [Validate changes](how-to/validate-changes.md) | Render and check the manifests before you merge. |
+| [Promote an application](how-to/promote-application.md) | Copy a release from one environment to a different environment, and roll it back. |
 
 ## Reference
 

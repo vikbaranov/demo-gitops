@@ -42,4 +42,4 @@ envs/dev/
 ## Limits
 
 - The kind test in `tests/appset/run.sh` checks the environment `dev` only.
-- The release workflow of the backend writes to `envs/dev/apps/backend/release.yaml` only. For a new environment, change the release process of the application.
+- The release workflow of the backend writes to `envs/dev/apps/backend/release.yaml` only. For a new environment, change the release process of the application. Or copy the release from `dev` with the workflow `promote`. See [Promote an application](promote-application.md).

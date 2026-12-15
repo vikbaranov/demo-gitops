@@ -199,6 +199,12 @@ ACTUAL_APPS="$(apps)"
 expect "Applications are exactly: $(echo $EXPECTED_APPS)" "$EXPECTED_APPS" "$ACTUAL_APPS"
 if grep -q 'dev-green' <<<"$ACTUAL_APPS"; then fail "no Applications for dev-green (no cluster secret)"; else pass "no Applications for dev-green (no cluster secret)"; fi
 
+# envs/prod/ is a stub: no cluster secret has the label env=prod.
+expect "the test repository has envs/prod/apps/backend/release.yaml" "yes" \
+  "$([[ -f "$WORK/repo/envs/prod/apps/backend/release.yaml" ]] && echo yes || echo no)"
+expect "no Application reads envs/prod/" "" "$(kubectl -n argocd get applications -o json |
+  jq -r '.items[] | select(.spec | tostring | contains("envs/prod/")) | .metadata.name' | sort | tr '\n' ' ')"
+
 if grep -qx 'dev-shared-not-enabled' <<<"$ACTUAL_APPS"; then
   fail "no Applications for stack add-ons without envs/dev/addons/<addon>/"
 else

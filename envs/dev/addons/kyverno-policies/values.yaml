@@ -1,1 +1,6 @@
-{}
+policies:
+  verify-image-signatures:
+    spec:
+      evaluation:
+        background:
+          enabled: false

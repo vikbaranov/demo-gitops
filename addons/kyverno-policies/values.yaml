@@ -15,8 +15,9 @@ x-all-containers: &all-containers
     + object.spec.?initContainers.orValue([])
     + object.spec.?ephemeralContainers.orValue([])
 
-resources:
-  - apiVersion: policies.kyverno.io/v1
+policies:
+  restrict-image-registries:
+    apiVersion: policies.kyverno.io/v1
     kind: ValidatingPolicy
     metadata:
       name: restrict-image-registries
@@ -34,7 +35,8 @@ resources:
               c.image.matches('^[0-9]{12}\\.dkr\\.ecr\\.us-east-1\\.amazonaws\\.com/'))
           message: Images must come from the account's ECR in us-east-1.
 
-  - apiVersion: policies.kyverno.io/v1
+  require-image-digest:
+    apiVersion: policies.kyverno.io/v1
     kind: ValidatingPolicy
     metadata:
       name: require-image-digest
@@ -50,7 +52,8 @@ resources:
         - expression: variables.containers.all(c, c.image.contains('@sha256:'))
           message: Images must be referenced by digest (@sha256:...).
 
-  - apiVersion: policies.kyverno.io/v1
+  require-requests-limits:
+    apiVersion: policies.kyverno.io/v1
     kind: ValidatingPolicy
     metadata:
       name: require-requests-limits
@@ -69,7 +72,8 @@ resources:
               && 'memory' in c.resources.limits)
           message: CPU and memory requests and a memory limit are required.
 
-  - apiVersion: policies.kyverno.io/v1
+  verify-image-signatures:
+    apiVersion: policies.kyverno.io/v1
     kind: ImageValidatingPolicy
     metadata:
       name: verify-image-signatures
@@ -92,7 +96,11 @@ resources:
         - name: cosign
           cosign:
             key:
-              data: TODO_COSIGN_PUBLIC_KEY
+              data: |
+                -----BEGIN PUBLIC KEY-----
+                MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqmpCFeFI+L5YeJk8vGTG4Ik3wS0A
+                rEKV60E/iJUdrtKzzKgFmcvnxMnJu70jcY5Wt7J7YqszxKOhPkc3B7nZ9A==
+                -----END PUBLIC KEY-----
             ctlog:
               insecureIgnoreTlog: true
               insecureIgnoreSCT: true
@@ -100,3 +108,12 @@ resources:
         - expression: >-
             images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
           message: Images must be signed with the cosign KMS key.
+
+# Helm merges maps but replaces lists. Policies are a map, so an overlay can change one policy.
+templates:
+  - |
+    {{- $labels := fromYaml (include "raw.labels" $) }}
+    {{- range $name, $policy := $.Values.policies }}
+    ---
+    {{- toYaml (merge $policy $labels) | nindent 0 }}
+    {{- end }}

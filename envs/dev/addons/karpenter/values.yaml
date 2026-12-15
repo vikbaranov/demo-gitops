@@ -1,1 +1,4 @@
-{}
+settings:
+  # A service control policy denies pricing:GetProducts in this account.
+  # This setting stops the on-demand price lookups. Karpenter uses the prices that are built into it.
+  isolatedVPC: true

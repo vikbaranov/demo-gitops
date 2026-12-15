@@ -72,3 +72,127 @@ spec:
           annotations:
             summary: "{{ $labels.namespace }}/{{ $labels.name }}: KEDA fallback is active"
             description: "KEDA cannot read the scaler metrics of ScaledObject {{ $labels.namespace }}/{{ $labels.name }} and holds the fallback replica count."
+        - alert: KedaScaledObjectErrors
+          expr: sum by (exported_namespace, scaledObject) (increase(keda_scaled_object_errors_total[10m])) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.exported_namespace }}/{{ $labels.scaledObject }}: KEDA scaler errors"
+            description: "KEDA got {{ $value | printf \"%.0f\" }} errors from the scalers of ScaledObject {{ $labels.exported_namespace }}/{{ $labels.scaledObject }} in the last 10 minutes."
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppOutOfSync
+          expr: max by (name, project) (argocd_app_info{sync_status="OutOfSync"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD: application {{ $labels.name }} is out of sync"
+            description: "Application {{ $labels.name }} of project {{ $labels.project }} has been OutOfSync for 30 minutes."
+        - alert: ArgoCDNotificationDeliveryFailed
+          expr: sum by (service, trigger) (increase(argocd_notifications_deliveries_total{succeeded="false"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD: notification delivery to {{ $labels.service }} fails"
+            description: "Argo CD failed to deliver {{ $value | printf \"%.0f\" }} notifications of trigger {{ $labels.trigger }} to {{ $labels.service }} in the last 15 minutes."
+        - alert: ArgoCDMetricsAbsent
+          expr: absent(up{job="argocd-application-controller-metrics"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD: no metrics"
+            description: "Prometheus has not scraped the Argo CD application controller for 15 minutes; Argo CD alerts cannot fire."
+    - name: external-secrets
+      rules:
+        - alert: ExternalSecretNotReady
+          expr: max by (exported_namespace, name) (externalsecret_status_condition{condition="Ready", status="False"}) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.exported_namespace }}/{{ $labels.name }}: ExternalSecret is not ready"
+            description: "External Secrets Operator has not synced ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} for 10 minutes; the Secret can be missing or stale."
+        - alert: ExternalSecretsMetricsAbsent
+          expr: absent(up{job="external-secrets-metrics"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "External Secrets: no metrics"
+            description: "Prometheus has not scraped External Secrets Operator for 15 minutes; External Secrets alerts cannot fire."
+    - name: fluent-bit
+      rules:
+        - alert: FluentBitRecordsDropped
+          expr: sum by (name) (increase(fluentbit_output_dropped_records_total[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Fluent Bit: output {{ $labels.name }} drops log records"
+            description: "Fluent Bit dropped {{ $value | printf \"%.0f\" }} log records of output {{ $labels.name }} in the last 15 minutes; these logs are lost."
+        - alert: FluentBitOutputErrors
+          expr: sum by (name) (rate(fluentbit_output_errors_total[10m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Fluent Bit: output {{ $labels.name }} fails to send logs"
+            description: "Fluent Bit output {{ $labels.name }} has been returning errors for 15 minutes; log delivery is delayed and records may be dropped."
+        - alert: FluentBitMetricsAbsent
+          expr: absent(up{job="fluent-bit"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Fluent Bit: no metrics"
+            description: "Prometheus has not scraped Fluent Bit for 15 minutes; Fluent Bit alerts cannot fire."
+    - name: aws-load-balancer-controller
+      rules:
+        - alert: AwsLoadBalancerControllerReconcileErrors
+          expr: sum by (controller) (rate(controller_runtime_reconcile_errors_total{job="aws-load-balancer-controller"}[10m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "AWS Load Balancer Controller: controller {{ $labels.controller }} fails to reconcile"
+            description: "AWS Load Balancer Controller controller {{ $labels.controller }} has been returning reconcile errors for 15 minutes; targets may not be registered."
+        - alert: AwsLoadBalancerControllerMetricsAbsent
+          expr: absent(up{job="aws-load-balancer-controller"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "AWS Load Balancer Controller: no metrics"
+            description: "Prometheus has not scraped AWS Load Balancer Controller for 15 minutes; its alerts cannot fire."
+    - name: coredns
+      rules:
+        - alert: CoreDNSErrorsHigh
+          expr: |
+            sum(rate(coredns_dns_responses_total{rcode="SERVFAIL"}[5m]))
+              / sum(rate(coredns_dns_responses_total[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CoreDNS: more than 5% of responses are SERVFAIL"
+            description: "{{ $value | humanizePercentage }} of CoreDNS responses were SERVFAIL over the last 5 minutes."
+        - alert: CoreDNSMetricsAbsent
+          expr: absent(up{job="coredns"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CoreDNS: no metrics"
+            description: "Prometheus has not scraped CoreDNS for 15 minutes; CoreDNS is down or its alerts cannot fire."
+    - name: admission-webhooks
+      rules:
+        - alert: AdmissionWebhookCallErrors
+          expr: sum by (name) (increase(apiserver_admission_webhook_rejection_count{error_type="calling_webhook_error"}[15m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Admission webhook {{ $labels.name }} does not answer"
+            description: "The API server rejected {{ $value | printf \"%.0f\" }} requests in the last 15 minutes because it could not call the webhook {{ $labels.name }}."

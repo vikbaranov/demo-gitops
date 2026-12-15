@@ -60,8 +60,9 @@ else
 fi
 
 # --repo needs no entry in the local repository list, which is therefore ignored
+# Some charts create a ServiceMonitor only if the cluster has the CRD, thus the render declares it.
 values_object | HELM_REPOSITORY_CONFIG=/dev/null helm template "$ADDON" "${chart_ref[@]}" --version "$VERSION" --namespace "$(field namespace)" \
-  --include-crds "${args[@]}"
+  --include-crds --api-versions monitoring.coreos.com/v1 --api-versions monitoring.coreos.com/v1/ServiceMonitor "${args[@]}"
 
 EXTRA="$(yq '.additionalResources.path // ""' <<<"$ENTRY")"
 if [[ -n "$EXTRA" ]]; then

@@ -27,3 +27,27 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+  - name: grafana-dashboard-argocd
+    files:
+      - dashboards/argocd.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-karpenter-capacity
+    files:
+      - dashboards/karpenter-capacity.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-karpenter-performance
+    files:
+      - dashboards/karpenter-performance.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-keda
+    files:
+      - dashboards/keda.json
+    options:
+      labels:
+        grafana_dashboard: "1"

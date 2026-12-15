@@ -1,4 +1,6 @@
 admissionController:
+  serviceMonitor:
+    enabled: true
   replicas: 3
   podDisruptionBudget:
     enabled: true
@@ -11,6 +13,8 @@ admissionController:
       limits:
         memory: 384Mi
 backgroundController:
+  serviceMonitor:
+    enabled: true
   resources:
     requests:
       cpu: 50m
@@ -18,6 +22,8 @@ backgroundController:
     limits:
       memory: 128Mi
 cleanupController:
+  serviceMonitor:
+    enabled: true
   resources:
     requests:
       cpu: 50m
@@ -25,9 +31,13 @@ cleanupController:
     limits:
       memory: 128Mi
 reportsController:
+  serviceMonitor:
+    enabled: true
   resources:
     requests:
       cpu: 50m
       memory: 64Mi
     limits:
       memory: 128Mi
+grafana:
+  enabled: true

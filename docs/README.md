@@ -27,3 +27,4 @@ This repository holds the Argo CD configuration of the RealWorld demo on AWS EKS
 | [Layout](reference/layout.md) | The directory tree and the content of each path. |
 | [Files](reference/files.md) | The keys of `cluster.yaml`, `release.yaml` and `stacks/<stack>.yaml`, the cluster Secret and the value layers. |
 | [Commands](reference/commands.md) | The Make targets and the scripts. |
+| [Notifications](reference/notifications.md) | The notification triggers, the commit statuses and the credentials. |

@@ -31,6 +31,8 @@ spec:
   template:
     metadata:
       name: "{{ .name }}-{{ .app.path.basename }}"
+      annotations:
+        notifications.argoproj.io/subscribe.on-deploy-status.github: ""
       labels:
         cluster: "{{ .name }}"
         app: "{{ .app.path.basename }}"

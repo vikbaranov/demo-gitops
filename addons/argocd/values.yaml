@@ -39,6 +39,10 @@ notifications:
   notifiers:
     service.telegram: |
       token: $telegram-token
+    service.github: |
+      appID: $github-app-id
+      installationID: $github-installation-id
+      privateKey: $github-private-key
   templates:
     template.app-sync-failed: |
       message: |
@@ -52,6 +56,38 @@ notifications:
         Health {{.app.status.health.status}}: {{.app.metadata.name}}
         Project: {{.app.spec.project}}
         Sync: {{.app.status.sync.status}}
+    template.app-deployed: |
+      message: |
+        Deployed: {{.app.metadata.name}}
+        Project: {{.app.spec.project}}
+        {{- with .app.status.operationState.syncResult }}
+        Revision: {{ if .revisions }}{{ range .revisions }}{{ . | trunc 7 }} {{ end }}{{ else }}{{ .revision | trunc 7 }}{{ end }}{{ end }}
+    # The deploy-status templates are for multi-source Applications. They use the source
+    # that has `ref`: its repository gets the status, on the revision of the same index.
+    template.deploy-status-pending: |
+      message: The sync is in progress.
+      github:
+        repoURLPath: '{{ range .app.spec.sources }}{{ if .ref }}{{ .repoURL }}{{ end }}{{ end }}'
+        revisionPath: '{{ range $i, $s := .app.spec.sources }}{{ if $s.ref }}{{ index $.app.status.operationState.syncResult.revisions $i }}{{ end }}{{ end }}'
+        status:
+          state: pending
+          label: deploy/{{.app.metadata.name}}
+    template.deploy-status-failure: |
+      message: 'Sync {{.app.status.operationState.phase}}, health {{.app.status.health.status}}.'
+      github:
+        repoURLPath: '{{ range .app.spec.sources }}{{ if .ref }}{{ .repoURL }}{{ end }}{{ end }}'
+        revisionPath: '{{ range $i, $s := .app.spec.sources }}{{ if $s.ref }}{{ index $.app.status.operationState.syncResult.revisions $i }}{{ end }}{{ end }}'
+        status:
+          state: failure
+          label: deploy/{{.app.metadata.name}}
+    template.deploy-status-success: |
+      message: The application is synced and healthy.
+      github:
+        repoURLPath: '{{ range .app.spec.sources }}{{ if .ref }}{{ .repoURL }}{{ end }}{{ end }}'
+        revisionPath: '{{ range $i, $s := .app.spec.sources }}{{ if $s.ref }}{{ index $.app.status.operationState.syncResult.revisions $i }}{{ end }}{{ end }}'
+        status:
+          state: success
+          label: deploy/{{.app.metadata.name}}
   triggers:
     trigger.on-sync-failed: |
       - description: Application syncing has failed
@@ -62,3 +98,21 @@ notifications:
       - description: Application has degraded
         send: [app-health-degraded]
         when: app.status.health.status == 'Degraded'
+    # `revision` is empty for a multi-source Application.
+    trigger.on-deployed: |
+      - description: Application is synced and healthy
+        send: [app-deployed]
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.sync.status == 'Synced' and app.status.health.status == 'Healthy'
+        oncePer: app.status.operationState?.syncResult?.revisions ?? app.status.operationState?.syncResult?.revision
+    # No `oncePer`: the controller sends a status again after a failed request and after each change of state.
+    # `Synced` makes sure that the health is from a comparison after the sync.
+    trigger.on-deploy-status: |
+      - description: A sync is in progress
+        send: [deploy-status-pending]
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Running' and (app.status.operationState.retryCount ?? 0) < 2 and len(app.status.operationState.syncResult?.revisions ?? []) > 0
+      - description: The sync failed, is at the second retry or later, or the application is degraded
+        send: [deploy-status-failure]
+        when: app.status.operationState != nil and (app.status.operationState.phase in ['Error', 'Failed'] or (app.status.operationState.phase == 'Running' and (app.status.operationState.retryCount ?? 0) >= 2) or (app.status.operationState.phase == 'Succeeded' and app.status.sync.status == 'Synced' and app.status.health.status == 'Degraded'))
+      - description: The application is synced and healthy
+        send: [deploy-status-success]
+        when: app.status.operationState != nil and app.status.operationState.phase == 'Succeeded' and app.status.sync.status == 'Synced' and app.status.health.status == 'Healthy'

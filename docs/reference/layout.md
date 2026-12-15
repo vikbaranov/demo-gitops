@@ -40,16 +40,17 @@
     ├── appset/
     │   ├── run.sh
     │   └── fixtures/
-    └── fixtures/clusters/<cluster>.yaml
+    ├── fixtures/clusters/<cluster>.yaml
+    └── rules/
 ```
 
 ## Paths
 
 | Path | Content |
 |---|---|
-| `.github/workflows/pr.yaml` | The pull request workflow: `make validate` and the rendered diff. |
+| `.github/workflows/pr.yaml` | The pull request workflow: `make validate`, the tests and the rendered diff. |
 | `.github/pull_request_template.md` | The headings of a pull request body. |
-| `Makefile` | The targets `validate`, `render` and `test-appsets`. |
+| `Makefile` | The targets `validate`, `render`, `test-rules` and `test-appsets`. |
 | `addons/<addon>/values.yaml` | Value layer 1 of an add-on: values for all environments. |
 | `addons/<addon>/manifests/` | A kustomization with extra manifests. A stack entry points to it with `additionalResources.path`. |
 | `addons/kube-prometheus-stack/manifests/dashboards/*.json` | Grafana dashboards. The kustomization makes a ConfigMap for each one. |
@@ -72,4 +73,5 @@
 | `tests/appset/run.sh` | The kind test of `bootstrap/`. |
 | `tests/appset/fixtures/` | Files that the kind test copies over the repository. |
 | `tests/fixtures/clusters/<cluster>.yaml` | The cluster Secret values for the render scripts. |
+| `tests/rules/` | The unit tests of the alert rules. |
 | `.tmp/` | Output of `make render`. Git ignores it. |

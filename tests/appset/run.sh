@@ -278,6 +278,13 @@ for a in dev-shared-argocd dev-shared-aws-load-balancer-controller dev-shared-ex
 done
 expect "dev-shared-backend project" "apps" "$(jq -r '.spec.project' <<<"$BACKEND")"
 
+DEPLOY_STATUS='.metadata.annotations["notifications.argoproj.io/subscribe.on-deploy-status.github"] // "unset"'
+expect "dev-shared-backend subscribes the service github to on-deploy-status" "" "$(jq -r "$DEPLOY_STATUS" <<<"$BACKEND")"
+expect "dev-shared-web subscribes the service github to on-deploy-status" "" "$(app_json dev-shared-web | jq -r "$DEPLOY_STATUS")"
+expect "only the Applications of the ApplicationSet apps subscribe the service github" "dev-shared-backend dev-shared-web " \
+  "$(kubectl -n argocd get applications -o json |
+    jq -r '.items[] | select(.metadata.annotations // {} | keys | any(test("^notifications\\.argoproj\\.io/subscribe\\..*\\.github$"))) | .metadata.name' | sort | tr '\n' ' ')"
+
 expect "dev-shared-backend repoURL" "000000000000.dkr.ecr.us-east-1.amazonaws.com/charts" \
   "$(jq -r '.spec.sources[0].repoURL' <<<"$BACKEND")"
 expect "dev-shared-backend targetRevision" "0.1.0" "$(jq -r '.spec.sources[0].targetRevision' <<<"$BACKEND")"

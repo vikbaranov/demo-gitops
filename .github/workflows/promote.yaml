@@ -1,0 +1,70 @@
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Application name
+        required: true
+        default: backend
+      from:
+        description: Source environment
+        required: true
+        default: dev
+      to:
+        description: Target environment
+        required: true
+        default: prod
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-${{ inputs.app }}-${{ inputs.to }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # A pull request that GITHUB_TOKEN opens does not start the workflow `pr`.
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GITOPS_WRITER_CLIENT_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Copy the release
+        env:
+          APP: ${{ inputs.app }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          for name in "$APP" "$FROM" "$TO"; do
+            [[ "$name" =~ ^[a-z0-9-]+$ ]] || { echo "::error::'$name' is not a valid name."; exit 1; }
+          done
+          cp "envs/$FROM/apps/$APP/release.yaml" "envs/$TO/apps/$APP/release.yaml"
+
+      # One branch for each application and target: a new run updates the open pull request.
+      # If the files are equal, the action opens no pull request.
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: promote/${{ inputs.app }}-${{ inputs.to }}
+          add-paths: envs/${{ inputs.to }}/apps/${{ inputs.app }}/release.yaml
+          commit-message: Promote ${{ inputs.app }} to ${{ inputs.to }}
+          title: Promote ${{ inputs.app }} to ${{ inputs.to }}
+          body: |
+            Copy `envs/${{ inputs.from }}/apps/${{ inputs.app }}/release.yaml` to `envs/${{ inputs.to }}/apps/${{ inputs.app }}/release.yaml`.
+
+            To roll back after the merge, revert this pull request.
+          sign-commits: true
+          delete-branch: true

@@ -5,7 +5,9 @@
 ├── .github/
 │   ├── CODEOWNERS
 │   ├── pull_request_template.md
-│   └── workflows/pr.yaml
+│   └── workflows/
+│       ├── pr.yaml
+│       └── promote.yaml
 ├── Makefile
 ├── addons/
 │   └── <addon>/
@@ -64,6 +66,7 @@
 | `envs/<env>/clusters/<cluster>/cluster.yaml` | The stack and the version overrides of a cluster. |
 | `envs/<env>/clusters/<cluster>/addons/<addon>/values.yaml` | Value layer 3 of an add-on: values for one cluster. |
 | `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml` | Value layer 2 of an application: values for one cluster. |
+| `.github/workflows/promote.yaml` | The promotion workflow. It opens a pull request that copies a release file to a different environment. |
 | `scripts/render-*.sh` | Scripts that render add-ons and applications like Argo CD. |
 | `stacks/<stack>.yaml` | The chart, repository, version and namespace of each add-on. |
 | `tests/appset/run.sh` | The kind test of `bootstrap/`. |

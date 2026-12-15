@@ -10,7 +10,7 @@ After each sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on th
 
 The workflow skips an application that has no `envs/prod/apps/<app>/release.yaml`. The other statuses (`pending`, `failure`) and the statuses of other contexts start a run that skips all jobs.
 
-To promote, examine and merge the pull request. See steps 5 to 7 below.
+To promote, examine and merge the pull request. See steps 5 to 7 below. For the full chain from the backend release to this pull request, see [The delivery chain](../explanation/how-it-works.md#the-delivery-chain).
 
 ## Before you start
 
@@ -56,4 +56,4 @@ A rollback restores the chart version and the image digests. It does not restore
 
 - The workflow never pushes to `main`. It pushes only the promotion branch.
 - The workflow copies `release.yaml` only. It does not copy `values.yaml`.
-- The workflow uses a token of the GitHub App `demo-gitops-writer`. It reads the variable `GITOPS_WRITER_CLIENT_ID` and the secret `GITOPS_WRITER_PRIVATE_KEY` of this repository.
+- The workflow uses a token of the GitHub App `demo-gitops-writer`. It reads the variable `GITOPS_WRITER_CLIENT_ID` and the secret `GITOPS_WRITER_PRIVATE_KEY` of this repository. The App must have the repository permissions `Contents: Read and write` and `Pull requests: Read and write`.

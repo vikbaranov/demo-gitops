@@ -290,8 +290,32 @@ The release workflow of the backend repository `vikbaranov/realworld-backend-go`
 3. It gets a token of the GitHub App `demo-gitops-writer`.
 4. It sets `image.digest` and `migrations.digest` in `envs/dev/apps/backend/release.yaml`.
 5. It commits to `main` with the message `Release backend <sha>`.
+6. It waits for the commit status `deploy/<cluster>-backend` from Argo CD. If the status is `failure` or the time limit ends, the workflow fails.
 
 The workflow does not change `chartVersion`. A person changes `chartVersion` in a pull request.
+
+### The delivery chain
+
+No workflow starts a different workflow. A commit and a commit status connect the steps.
+
+```mermaid
+sequenceDiagram
+  participant rel as realworld-backend-go, workflow release
+  participant main as demo-gitops, branch main
+  participant argo as Argo CD, cluster dev-shared
+  participant pro as demo-gitops, workflow promote
+  rel->>main: 1. Commit envs/dev/apps/backend/release.yaml
+  argo->>main: 2. Sync, then commit status deploy/dev-shared-backend
+  main-->>rel: 3. The job deploy-dev reads the status
+  main-->>pro: 4. The status success starts the workflow
+  pro->>main: 5. Pull request from promote/backend-prod
+```
+
+- Argo CD writes the status with a GitHub App. A status from `GITHUB_TOKEN` does not start a workflow.
+- For the event `status`, GitHub uses `promote.yaml` of `main`.
+- If Argo CD writes no status, the job `deploy-dev` fails at its time limit, and no pull request opens.
+
+For the statuses and their credentials, see [Notifications](../reference/notifications.md). For the pull request, see [Promote an application](../how-to/promote-application.md).
 
 ### The chart `app`
 

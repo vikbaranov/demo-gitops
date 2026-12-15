@@ -6,7 +6,7 @@ This repository holds the Argo CD configuration of the RealWorld demo on AWS EKS
 
 | Document | Content |
 |---|---|
-| [How it works](explanation/how-it-works.md) | The bootstrap chain, the cluster Secret, the ApplicationSets, the stacks and the value layers. |
+| [How it works](explanation/how-it-works.md) | The bootstrap chain, the cluster Secret, the ApplicationSets, the stacks, the value layers and the delivery chain from a release to a promotion. |
 
 ## How-to guides
 

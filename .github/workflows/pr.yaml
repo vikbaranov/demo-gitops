@@ -24,40 +24,51 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
 
-      - name: Install yq, kubeconform and kustomize
+      - &install-yq
+        name: Install yq
         run: |
           mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
           curl -fsSL -o yq "https://github.com/mikefarah/yq/releases/download/$YQ_VERSION/yq_linux_amd64"
           echo "$YQ_SHA256  yq" | sha256sum -c -
           chmod +x yq
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+
+      - name: Install kubeconform and kustomize
+        run: |
+          cd "$RUNNER_TEMP/bin"
           curl -fsSL -o kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
           echo "$KUBECONFORM_SHA256  kubeconform.tgz" | sha256sum -c -
           tar -xzf kubeconform.tgz kubeconform
           curl -fsSL -o kustomize.tgz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/$KUSTOMIZE_VERSION/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
           echo "$KUSTOMIZE_SHA256  kustomize.tgz" | sha256sum -c -
           tar -xzf kustomize.tgz kustomize
-          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
 
       - name: Validate
         run: make validate
 
-      - name: Test alert rules
-        run: make test-rules
-
       # Informational: what this PR changes in the rendered manifests.
       # HEAD is the PR merge commit, its first parent is the target branch.
+      # It also runs after a failed check, because the diff helps to find the cause.
       - name: Diff rendered manifests
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
+          # `make render` keeps no output if it fails.
+          if [[ ! -d .tmp/rendered ]]; then
+            echo "::notice::No rendered manifests, so there is no diff."
+            exit 0
+          fi
           git worktree add --detach .tmp/base HEAD^1
           cp scripts/render-*.sh .tmp/base/scripts/
           .tmp/base/scripts/render-all.sh "$PWD/.tmp/base-rendered"
@@ -70,3 +81,17 @@ jobs:
             diff -ruN .tmp/base-rendered .tmp/rendered | head -c 900000 || true
             echo '````'
           } >>"$GITHUB_STEP_SUMMARY"
+
+  alert-rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - *install-yq
+
+      - name: Test alert rules
+        run: make test-rules

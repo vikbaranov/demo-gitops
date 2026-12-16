@@ -48,7 +48,8 @@
 
 | Path | Content |
 |---|---|
-| `.github/workflows/pr.yaml` | The pull request workflow: `make validate`, the tests and the rendered diff. |
+| `.github/workflows/pr.yaml` | The pull request workflow. The job `validate` runs `make validate` and the rendered diff. The job `alert-rules` runs `make test-rules`. |
+| `.github/workflows/promote.yaml` | The promotion workflow. It opens a pull request that copies a release file to a different environment. |
 | `.github/pull_request_template.md` | The headings of a pull request body. |
 | `Makefile` | The targets `validate`, `render`, `test-rules` and `test-appsets`. |
 | `addons/<addon>/values.yaml` | Value layer 1 of an add-on: values for all environments. |
@@ -67,11 +68,10 @@
 | `envs/<env>/clusters/<cluster>/cluster.yaml` | The stack and the version overrides of a cluster. |
 | `envs/<env>/clusters/<cluster>/addons/<addon>/values.yaml` | Value layer 3 of an add-on: values for one cluster. |
 | `envs/<env>/clusters/<cluster>/apps/<app>/values.yaml` | Value layer 2 of an application: values for one cluster. |
-| `.github/workflows/promote.yaml` | The promotion workflow. It opens a pull request that copies a release file to a different environment. |
 | `scripts/render-*.sh` | Scripts that render add-ons and applications like Argo CD. |
 | `stacks/<stack>.yaml` | The chart, repository, version and namespace of each add-on. |
 | `tests/appset/run.sh` | The kind test of `bootstrap/`. |
 | `tests/appset/fixtures/` | Files that the kind test copies over the repository. |
 | `tests/fixtures/clusters/<cluster>.yaml` | The cluster Secret values for the render scripts. |
 | `tests/rules/` | The unit tests of the alert rules. |
-| `.tmp/` | Output of `make render`. Git ignores it. |
+| `.tmp/` | Output of `make render` and `make test-rules`. Git ignores it. |

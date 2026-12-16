@@ -56,20 +56,21 @@ The scripts render like Argo CD. They use the same value layers and the same `va
 
 ## Examine the pull request
 
-The workflow `.github/workflows/pr.yaml` runs on each pull request.
+The workflow `.github/workflows/pr.yaml` runs on each pull request. It has two jobs that run in parallel: `validate` and `alert-rules`.
 
 1. Open the pull request checks. Find the job `validate`.
 2. Make sure that the step `Validate` passed. This step runs `make validate`.
-3. Open the job summary. Find the section `Rendered manifests diff`.
-4. Make sure that the diff shows only the changes that you expect.
+3. Make sure that the job `alert-rules` passed. This job runs `make test-rules`.
+4. Open the summary of the job `validate`. Find the section `Rendered manifests diff`.
+5. Make sure that the diff shows only the changes that you expect.
 
-The diff compares the rendered manifests of the target branch and of the pull request. It uses the scripts of the pull request for both sides. It replaces generated certificates with `GENERATED`. The diff step is for information only. It does not fail the job.
+The diff compares the rendered manifests of the target branch and of the pull request. It uses the scripts of the pull request for both sides. It replaces generated certificates with `GENERATED`. The diff step is for information only. It does not fail the job. It also runs if the step `Validate` fails. If the render fails, there is no diff.
 
 ## Test the alert rules
 
-`make test-rules` checks the PrometheusRules of the add-ons with `promtool`. It also runs the unit tests in `tests/rules/`. The pull request workflow runs it too.
+`make test-rules` checks the PrometheusRules of the add-ons with `promtool`. It also runs the unit tests in `tests/rules/`. The job `alert-rules` of the pull request workflow runs it too.
 
-1. Start Docker.
+1. Install `yq` and start Docker.
 2. Run this command:
 
    ```bash

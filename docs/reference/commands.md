@@ -7,8 +7,8 @@ Run all commands from the repository root.
 | Target | Variables | Description |
 |---|---|---|
 | `make validate` | `RENDERED` | Runs `make render`, checks the dashboards, runs `kubeconform` on `bootstrap/` and on the rendered manifests, checks the stack versions and forbids `kind: Secret`. |
-| `make render` | `RENDERED` (default `.tmp/rendered`) | Deletes `$(RENDERED)` and renders every add-on and application of every cluster into `$(RENDERED)/<env>/<cluster>/`. |
-| `make test-rules` | `RULES` (default `.tmp/rules`) | Extracts `spec` of every `addons/*/manifests/prometheusrule-*.yaml`, then runs `promtool check rules` and `promtool test rules` with `tests/rules/*.test.yaml`. Needs Docker. |
+| `make render` | `RENDERED` (default `.tmp/rendered`) | Deletes `$(RENDERED)` and renders every add-on and application of every cluster into `$(RENDERED)/<env>/<cluster>/`. If a render fails, it deletes `$(RENDERED)`. |
+| `make test-rules` | `RULES` (default `.tmp/rules`) | Extracts `spec` of every `addons/*/manifests/prometheusrule-*.yaml`, then runs `promtool check rules` and `promtool test rules` with `tests/rules/*.test.yaml`. Needs `yq` and Docker. |
 | `make test-appsets` | `KEEP_CLUSTER=1` keeps the kind cluster | Runs `tests/appset/run.sh`. |
 
 ## Scripts

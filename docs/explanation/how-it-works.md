@@ -285,7 +285,7 @@ migrations:
 
 The release workflow of the backend repository `vikbaranov/realworld-backend-go` writes the image digests. The workflow does these steps:
 
-1. It builds the images `backend` and `migrations` and pushes them to ECR.
+1. It builds the images `backend` and `migrations`. It scans them with Trivy. If it finds no `CRITICAL` vulnerability, it pushes them to ECR.
 2. It signs the images with cosign.
 3. It gets a token of the GitHub App `demo-gitops-writer`.
 4. It sets `image.digest` and `migrations.digest` in `envs/dev/apps/backend/release.yaml`.
@@ -307,7 +307,7 @@ sequenceDiagram
   rel->>main: 1. Commit envs/dev/apps/backend/release.yaml
   argo->>main: 2. Sync, then commit status deploy/dev-shared-backend
   main-->>rel: 3. The job deploy-dev reads the status
-  main-->>pro: 4. The status success starts the workflow
+  main-->>pro: 4. The status success starts the promotion
   pro->>main: 5. Pull request from promote/backend-prod
 ```
 

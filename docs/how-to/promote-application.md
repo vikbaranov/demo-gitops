@@ -6,7 +6,7 @@ The environment `prod` has no cluster. No Application reads `envs/prod/`. A prom
 
 ## Automatic promotion from dev
 
-After each sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit that it synced. When this status is `success` in `dev`, the workflow `promote` starts. It copies `envs/dev/apps/<app>/release.yaml` of that commit to `envs/prod/apps/<app>/release.yaml` and opens the pull request `Promote <app> to prod`. Thus the pull request contains only a release that runs in `dev`.
+After each sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit that it synced. When this status is `success` and the cluster name starts with `dev-`, the workflow `promote` opens the promotion pull request. It copies `envs/dev/apps/<app>/release.yaml` of that commit to `envs/prod/apps/<app>/release.yaml`. The title of the pull request is `Promote <app> to prod`. Thus the pull request contains only a release that runs in `dev`.
 
 The workflow skips an application that has no `envs/prod/apps/<app>/release.yaml`. The other statuses (`pending`, `failure`) and the statuses of other contexts start a run that skips all jobs.
 
@@ -31,7 +31,7 @@ To promote, examine and merge the pull request. See steps 5 to 7 below. For the 
 
 4. Wait for the run to end.
 5. Open the pull request `Promote <app> to <to>`. Examine the diff of `release.yaml`. It shows the chart version and the digests before and after the promotion.
-6. Make sure that the check `validate` passed.
+6. Make sure that the checks `validate` and `alert-rules` passed. The check `validate` renders only environments that have a cluster. Thus it does not check the release file of `prod`.
 7. Approve and merge the pull request. A code owner must approve it.
 
 To start the workflow from a terminal, run:

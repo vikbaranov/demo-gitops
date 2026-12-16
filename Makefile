@@ -19,10 +19,10 @@ validate: render
 	yq -e '.addons | to_entries | all_c(.value.version != null and .value.version != "")' stacks/*.yaml
 	! grep -rlE '^kind:\s*Secret\s*$$' --include='*.yaml' $(wildcard bootstrap addons envs stacks)
 
-## render: render every add-on and app of every cluster into $(RENDERED)/<env>/<cluster>/
+## render: render every add-on and app of every cluster into $(RENDERED)/<env>/<cluster>/; keeps no output if a render fails
 render:
 	rm -rf $(RENDERED)
-	scripts/render-all.sh $(RENDERED)
+	scripts/render-all.sh $(RENDERED) || { rm -rf $(RENDERED); exit 1; }
 
 ## test-rules: promtool check and unit tests (tests/rules/) of the add-on PrometheusRules; needs docker
 test-rules:
